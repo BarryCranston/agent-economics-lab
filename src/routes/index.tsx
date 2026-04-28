@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const [cfg, setCfg] = useState<AgentConfig>(DEFAULT_AGENT);
-  const [active, setActive] = useState<NodeKey>("model");
+  const [active, setActive] = useState<NodeKey | null>(null);
 
   const cost = useMemo(() => computeCost(cfg), [cfg]);
   const patch = (p: Partial<AgentConfig>) => setCfg(c => ({ ...c, ...p }));
@@ -69,17 +69,35 @@ function Index() {
         <div className="relative min-h-0 border-r border-border">
           <AgentCanvas cfg={cfg} cost={cost} active={active} onSelect={setActive} />
 
-          {/* Floating editor panel (left) */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[320px] p-4 md:block">
-            <div className="pointer-events-auto h-full overflow-y-auto rounded-xl border border-border bg-card/85 p-5 backdrop-blur node-shadow">
-              <NodeEditor nodeKey={active} cfg={cfg} onChange={patch} />
-            </div>
-          </div>
+          {active && (
+            <>
+              {/* Floating editor panel (left) */}
+              <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[320px] p-4 md:block">
+                <div className="pointer-events-auto relative h-full overflow-y-auto rounded-xl border border-border bg-card/85 p-5 backdrop-blur node-shadow">
+                  <button
+                    onClick={() => setActive(null)}
+                    aria-label="Close editor"
+                    className="absolute right-3 top-3 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    ✕
+                  </button>
+                  <NodeEditor nodeKey={active} cfg={cfg} onChange={patch} />
+                </div>
+              </div>
 
-          {/* Mobile editor */}
-          <div className="absolute inset-x-0 bottom-0 max-h-[55%] overflow-y-auto border-t border-border bg-card/95 p-5 backdrop-blur md:hidden">
-            <NodeEditor nodeKey={active} cfg={cfg} onChange={patch} />
-          </div>
+              {/* Mobile editor */}
+              <div className="absolute inset-x-0 bottom-0 max-h-[55%] overflow-y-auto border-t border-border bg-card/95 p-5 backdrop-blur md:hidden">
+                <button
+                  onClick={() => setActive(null)}
+                  aria-label="Close editor"
+                  className="absolute right-3 top-3 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  ✕
+                </button>
+                <NodeEditor nodeKey={active} cfg={cfg} onChange={patch} />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Right dashboard */}
