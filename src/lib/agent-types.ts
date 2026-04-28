@@ -268,8 +268,17 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
   const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
 
+  const reasoningCalls = computeReasoningCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
+  const toolCalls = computeToolCalls(cfg.toolCallsPerTask, toolUsePattern);
+  const totalCalls = reasoningCalls + toolCalls;
+
+  const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
+  const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+
   const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
-  const toolContext = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
+  // Avg tool-response tokens visible per call (already averaged across calls)
+  const toolContext = cfg.avgToolResponseTokens * toolInclusionFactor;
 
   const avgAccumulated = accumulating && totalCalls > 1
     ? cfg.outputTokens * (totalCalls - 1) / 2
