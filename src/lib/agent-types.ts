@@ -199,7 +199,7 @@ export interface CostBreakdown {
 }
 
 // ─── Reflection / call-count model ───────────────────────────────────────────
-function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): number {
+function computeReasoningCalls(steps: number, loops: number, mode: ReflectionMode): number {
   const s = Math.max(1, steps);
   const l = Math.max(0, loops);
   switch (mode) {
@@ -210,11 +210,21 @@ function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): 
   }
 }
 
-// ─── Tool inclusion factor ──────────────────────────────────────────────────
+// ─── Tool-driven call additions ─────────────────────────────────────────────
+// Sequential tool use: each tool call is its own LLM round-trip (invoke + observe).
+// Parallel tool use: tools are batched into a single additional round-trip.
+function computeToolCalls(toolCalls: number, pattern: ToolUsePattern): number {
+  const t = Math.max(0, toolCalls);
+  if (t === 0) return 0;
+  return pattern === "parallel" ? 1 : t;
+}
+
+// ─── Tool inclusion factor (avg tool-response tokens visible per call) ──────
 function computeToolInclusionFactor(toolCalls: number, pattern: ToolUsePattern): number {
   if (toolCalls <= 0) return 0;
   if (pattern === "parallel") return 0.6;
-  return toolCalls > 1 ? (toolCalls - 1) / (2 * toolCalls) : 0;
+  // Sequential: kth call sees (k-1) prior tool responses → avg (N-1)/2 per call
+  return toolCalls > 1 ? (toolCalls - 1) / 2 : 0;
 }
 
 // ─── Volume warming curve ───────────────────────────────────────────────────
