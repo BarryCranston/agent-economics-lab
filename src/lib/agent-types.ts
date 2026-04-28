@@ -136,10 +136,11 @@ export function computeCost(cfg: AgentConfig): CostBreakdown {
   const cachedInputCost = (cachedInputTokens / 1_000_000) * cachedRate;
   const llmOutputCost = (llmOutputTokens / 1_000_000) * model.output;
 
-  const embeddingTokens = cfg.ragEnabled ? cfg.embeddingTokensPerTask : 0;
-  const embeddingCost = (embeddingTokens / 1_000_000) * cfg.embeddingPricePerM;
+  // Embedding the source corpus is treated as a one-off cost outside this model.
+  const embeddingTokens = 0;
+  const embeddingCost = 0;
 
-  const perTask = llmInputCost + cachedInputCost + llmOutputCost + embeddingCost;
+  const perTask = llmInputCost + cachedInputCost + llmOutputCost;
   const perDay = perTask * cfg.tasksPerDay;
   const perMonth = perDay * cfg.daysPerMonth;
 
@@ -147,7 +148,6 @@ export function computeCost(cfg: AgentConfig): CostBreakdown {
     { label: "Input (fresh)",  cost: llmInputCost,    color: "var(--cyan)" },
     { label: "Input (cached)", cost: cachedInputCost, color: "var(--emerald)" },
     { label: "Output",         cost: llmOutputCost,   color: "var(--amber)" },
-    { label: "Embeddings",     cost: embeddingCost,   color: "var(--magenta)" },
   ];
 
   return {
