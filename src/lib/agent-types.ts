@@ -97,6 +97,10 @@ export interface AgentConfig {
   // Tools
   toolCallsPerTask: number;
   avgToolResponseTokens: number;
+  /** Tool/function schemas sent on every LLM call (input). E.g. ~150 tokens × number of registered MCP/API tools. */
+  toolSchemaTokens?: number;
+  /** Tokens emitted by the model per tool call request (function name + JSON args). Counted as output. */
+  toolCallRequestTokens?: number;
 
   // RAG / retrieval
   ragEnabled: boolean;
