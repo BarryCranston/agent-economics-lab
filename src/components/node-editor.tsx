@@ -4,9 +4,6 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
 
 interface Props {
   nodeKey: NodeKey;
@@ -51,6 +48,8 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
     tools: "Tool Calls", rag: "Retrieval (RAG)", memory: "Agent Memory",
     reflection: "Reasoning & Reflection", cache: "Prompt Cache",
   };
+  const model = MODELS.find(m => m.id === cfg.model);
+  const isNativeReasoning = model?.modelType === "native_reasoning";
 
   return (
     <div className="space-y-5">
@@ -84,31 +83,37 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         <div className="space-y-5">
           <NumField label="Tool calls per task" value={cfg.toolCallsPerTask} onChange={v => onChange({ toolCallsPerTask: v })} min={0} max={20} />
           <NumField label="Avg tool response"   value={cfg.avgToolResponseTokens} onChange={v => onChange({ avgToolResponseTokens: v })} min={0} max={4000} step={50} suffix="tokens" />
-          <div className="space-y-2">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Tool execution pattern</Label>
-            <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/30 p-1">
-              {([
-                ["sequential", "Sequential"],
-                ["parallel",   "Parallel"],
-              ] as const).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => onChange({ toolUsePattern: val })}
-                  className={`rounded px-2 py-1.5 text-xs font-medium transition ${
-                    (cfg.toolUsePattern ?? "sequential") === val
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          {isNativeReasoning ? (
             <p className="text-xs text-muted-foreground">
-              Sequential: tool responses accumulate per call (factor (N−1)/2N). Parallel: all tools fire at once (factor 0.6).
+              Native reasoning models orchestrate tool calls internally — execution pattern is not user-controllable. A fixed 0.6 inclusion factor is used.
             </p>
-          </div>
+          ) : (
+            <div className="space-y-2">
+              <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Tool execution pattern</Label>
+              <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/30 p-1">
+                {([
+                  ["sequential", "Sequential"],
+                  ["parallel",   "Parallel"],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => onChange({ toolUsePattern: val })}
+                    className={`rounded px-2 py-1.5 text-xs font-medium transition ${
+                      (cfg.toolUsePattern ?? "sequential") === val
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Sequential: tool responses accumulate per call (factor (N−1)/2N). Parallel: all tools fire at once (factor 0.6).
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -136,7 +141,7 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         </div>
       )}
 
-      {nodeKey === "reflection" && (
+      {nodeKey === "reflection" && !isNativeReasoning && (
         <div className="space-y-5">
           <NumField label="Reasoning steps" value={cfg.reasoningSteps} onChange={v => onChange({ reasoningSteps: v })} min={1} max={10} />
           <NumField label="Reflection loops" value={cfg.reflectionLoops} onChange={v => onChange({ reflectionLoops: v })} min={0} max={5} />
@@ -178,6 +183,62 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
               onCheckedChange={(v) => onChange({ accumulatingContext: v })}
             />
           </div>
+        </div>
+      )}
+
+      {nodeKey === "reflection" && isNativeReasoning && (
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Reasoning effort</Label>
+            <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-muted/30 p-1">
+              {([
+                ["low",    "Low"],
+                ["medium", "Medium"],
+                ["high",   "High"],
+              ] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => onChange({ reasoningEffort: val })}
+                  className={`rounded px-2 py-1.5 text-[11px] font-medium transition ${
+                    (cfg.reasoningEffort ?? "medium") === val
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Native reasoning models think internally in a single API call. Effort sets the thinking-token budget.
+            </p>
+          </div>
+
+          {(() => {
+            const budgets = model?.reasoningEffortBudgets;
+            const effort = cfg.reasoningEffort ?? "medium";
+            const placeholder = budgets ? `${budgets[effort].toLocaleString()} (default)` : "default";
+            const override = cfg.thinkingTokenOverride ?? null;
+            return (
+              <div className="space-y-2">
+                <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Thinking token override</Label>
+                <Input
+                  type="number" min={0} step={500}
+                  value={override ?? ""}
+                  placeholder={placeholder}
+                  onChange={(e) => {
+                    const v = e.target.value === "" ? null : Number(e.target.value);
+                    onChange({ thinkingTokenOverride: v && v > 0 ? v : null });
+                  }}
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Leave empty to use the effort budget. Override sets a fixed thinking-token budget per task.
+                </p>
+              </div>
+            );
+          })()}
         </div>
       )}
 
