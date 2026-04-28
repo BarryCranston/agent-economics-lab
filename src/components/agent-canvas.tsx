@@ -103,26 +103,35 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
 
   return (
     <div className="relative h-full w-full overflow-hidden grid-bg">
-      {/* Connector lines */}
+      {/* Connector lines — only for input/output payload nodes */}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
         <defs>
-          <linearGradient id="line-grad" x1="0" x2="1">
-            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.7" />
+          <linearGradient id="line-grad-input" x1="0" x2="1">
+            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.75" />
             <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.15" />
           </linearGradient>
+          <linearGradient id="line-grad-output" x1="1" x2="0">
+            <stop offset="0%" stopColor="var(--amber)" stopOpacity="0.75" />
+            <stop offset="100%" stopColor="var(--amber)" stopOpacity="0.15" />
+          </linearGradient>
         </defs>
-        {positions.map((p, i) => (
-          <line
-            key={i}
-            x1="50%" y1="50%"
-            x2={p.left} y2={p.top}
-            stroke="url(#line-grad)"
-            strokeWidth={active === NODES[i].key ? 1.6 : 1}
-            strokeDasharray="3 6"
-            className={active === NODES[i].key ? "animate-dash" : ""}
-            opacity={active && active !== NODES[i].key ? 0.25 : 0.85}
-          />
-        ))}
+        {positions.map((p, i) => {
+          const node = NODES[i];
+          if (node.flow === "modifier") return null;
+          const grad = node.flow === "output" ? "url(#line-grad-output)" : "url(#line-grad-input)";
+          return (
+            <line
+              key={i}
+              x1="50%" y1="50%"
+              x2={p.left} y2={p.top}
+              stroke={grad}
+              strokeWidth={active === node.key ? 1.6 : 1}
+              strokeDasharray="3 6"
+              className={active === node.key ? "animate-dash" : ""}
+              opacity={active && active !== node.key ? 0.25 : 0.9}
+            />
+          );
+        })}
       </svg>
 
       {/* Pulsing rings under agent */}
