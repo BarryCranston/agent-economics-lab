@@ -30,7 +30,7 @@ const NODES: NodeDef[] = [
     hint: () => "Instructions & persona",
   },
   {
-    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)", flow: "input",
+    key: "context", label: "Context", icon: MessageSquare, accent: "var(--violet)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.userInputTokens)} tokens`,
     hint: () => "User input per task",
   },
@@ -40,7 +40,7 @@ const NODES: NodeDef[] = [
     hint: () => "Generated response budget",
   },
   {
-    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)", flow: "input",
+    key: "tools", label: "Tools", icon: Wrench, accent: "var(--rose)", flow: "input",
     summary: (cfg) => `${cfg.toolCallsPerTask}× · ${fmtTokens(cfg.avgToolResponseTokens)} avg`,
     hint: () => "Function calls per task",
   },
