@@ -220,6 +220,17 @@ export interface CostBreakdown {
   effectiveCacheRate: number;
   monthlyPerTask?: number[];
 
+  // Multi-modal split (zero for text-only models)
+  audioInputTokens: number;
+  audioOutputTokens: number;
+  textInputTokens: number;
+  textOutputTokens: number;
+  audioInputCost: number;
+  audioOutputCost: number;
+  textInputCost: number;
+  textOutputCost: number;
+  isMultiModal: boolean;
+
   components: { label: string; cost: number; color: string }[];
 }
 
