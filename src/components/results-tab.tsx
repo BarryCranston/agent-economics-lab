@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { useBusinessCase } from "@/state/business-case-context";
 import { computeUseCase, fmtEUR, fmtEURCompact, fmtPct, type UseCase } from "@/lib/business-case";
+import { computeCostBreakdown } from "@/lib/agent-types";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip,
   CartesianGrid, BarChart, Bar, Legend,
@@ -24,8 +26,26 @@ function Kpi({ label, value, accent, sub }: { label: string; value: string; acce
 }
 
 export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
-  const { updateCase } = useBusinessCase();
+  const { updateCase, updateAgent } = useBusinessCase();
   const r = useMemo(() => computeUseCase(uc, fx), [uc, fx]);
+
+  const volumeCurveOn = uc.agents.some(a => a.enabled && a.volumeCachingEnabled);
+
+  // Aggregate monthly per-task curve (EUR) across enabled agents
+  const monthlyCurve = useMemo(() => {
+    if (!volumeCurveOn) return null;
+    const months: { month: string; perTaskEur: number }[] = [];
+    const enabled = uc.agents.filter(a => a.enabled);
+    for (let m = 0; m < 12; m++) {
+      let totalUsd = 0;
+      for (const a of enabled) {
+        const breakdown = computeCostBreakdown({ ...a, volumeCachingEnabled: true });
+        totalUsd += breakdown.monthlyPerTask?.[m] ?? breakdown.perTask;
+      }
+      months.push({ month: `M${m + 1}`, perTaskEur: totalUsd * fx });
+    }
+    return months;
+  }, [uc.agents, fx, volumeCurveOn]);
 
   const horizon = Math.max(uc.amortizationYears + 2, 5);
   const cashflow = useMemo(() => {
@@ -69,6 +89,22 @@ export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
           />
           <div className="text-numeric w-16 text-right text-lg font-semibold">{uc.amortizationYears}y</div>
         </div>
+      </div>
+
+      {/* Volume caching toggle */}
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card/60 p-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex-1">
+          <Label className="text-sm font-medium">Volume caching curve</Label>
+          <p className="text-xs text-muted-foreground">
+            Model how cross-task prompt cache hit rate ramps with daily volume. Improves the per-year aggregate for high-volume agents.
+          </p>
+        </div>
+        <Switch
+          checked={volumeCurveOn}
+          onCheckedChange={(v) => {
+            uc.agents.forEach(a => updateAgent(uc.id, a.id, { volumeCachingEnabled: v }));
+          }}
+        />
       </div>
 
       {/* KPIs */}
@@ -122,6 +158,32 @@ export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Volume warming curve */}
+      {monthlyCurve && (
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+            Effective AI cost per case · 12-month warming
+          </div>
+          <div className="mt-3 h-[200px]">
+            <ResponsiveContainer>
+              <LineChart data={monthlyCurve} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis tickFormatter={v => fmtEUR(v)} stroke="var(--muted-foreground)" fontSize={11} width={70} />
+                <Tooltip
+                  contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", fontSize: 12 }}
+                  formatter={(v: number) => fmtEUR(v)}
+                />
+                <Line type="monotone" dataKey="perTaskEur" name="Per case (EUR)" stroke="var(--emerald)" strokeWidth={2.5} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Cross-task cache hit rate ramps from baseline toward 95% as daily volume warms the KV cache.
+          </p>
+        </div>
+      )}
 
       {/* Sensitivity */}
       <div className="rounded-xl border border-border bg-card/60 p-5">
