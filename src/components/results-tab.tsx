@@ -159,6 +159,32 @@ export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
         </div>
       </div>
 
+      {/* Volume warming curve */}
+      {monthlyCurve && (
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+            Effective AI cost per case · 12-month warming
+          </div>
+          <div className="mt-3 h-[200px]">
+            <ResponsiveContainer>
+              <LineChart data={monthlyCurve} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={11} />
+                <YAxis tickFormatter={v => fmtEUR(v)} stroke="var(--muted-foreground)" fontSize={11} width={70} />
+                <Tooltip
+                  contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", fontSize: 12 }}
+                  formatter={(v: number) => fmtEUR(v)}
+                />
+                <Line type="monotone" dataKey="perTaskEur" name="Per case (EUR)" stroke="var(--emerald)" strokeWidth={2.5} dot={{ r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Cross-task cache hit rate ramps from baseline toward 95% as daily volume warms the KV cache.
+          </p>
+        </div>
+      )}
+
       {/* Sensitivity */}
       <div className="rounded-xl border border-border bg-card/60 p-5">
         <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">Sensitivity</div>
