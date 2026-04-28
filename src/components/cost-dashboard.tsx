@@ -199,9 +199,21 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
           Token flow · per task
         </div>
         <div className="space-y-1.5 text-xs">
-          <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.freshInputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
+          {cost.isMultiModal ? (
+            <>
+              <div className="flex justify-between"><span className="text-muted-foreground">Audio in (voice)</span><span className="text-numeric text-[color:var(--rose)]">{fmtTokens(cost.audioInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Text in (prompt + RAG + tools)</span><span className="text-numeric">{fmtTokens(cost.textInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Audio out (speech)</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.audioOutputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Text out (tool-call JSON)</span><span className="text-numeric text-[color:var(--violet,#a78bfa)]">{fmtTokens(cost.textOutputTokens)}</span></div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.freshInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
+            </>
+          )}
           {cost.modelType === "native_reasoning" && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">Thinking</span>
