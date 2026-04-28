@@ -337,7 +337,8 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
 
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
-  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+  const toolSchemaTokens = cfg.toolCallsPerTask > 0 ? (cfg.toolSchemaTokens ?? 0) : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens + toolSchemaTokens;
 
   // Sequential/parallel distinction not meaningful; brief specifies 0.6
   const toolInclusionFactor = cfg.toolCallsPerTask > 0 ? 0.6 : 0;
@@ -345,7 +346,8 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
 
   const inputPerCall = baseContext + toolContext;
   const llmInputTokens = inputPerCall;
-  const llmOutputTokens = cfg.outputTokens;
+  const toolCallRequestTokens = (cfg.toolCallRequestTokens ?? 0) * cfg.toolCallsPerTask;
+  const llmOutputTokens = cfg.outputTokens + toolCallRequestTokens;
 
   // No intra-task cache (single call). Cross-task only.
   const rate = Math.min(Math.max(effectiveRate, 0), 1);
