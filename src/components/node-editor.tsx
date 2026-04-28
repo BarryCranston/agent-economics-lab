@@ -180,7 +180,7 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
           <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 p-3">
             <div>
               <Label className="text-xs font-mono uppercase tracking-wider">Stateful reasoning trace</Label>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Each call's output accumulates into next call's context.</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Reasoning calls feed prior outputs into the next call. Tool round-trips are always stateful.</p>
             </div>
             <Switch
               checked={cfg.accumulatingContext ?? true}

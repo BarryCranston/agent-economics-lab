@@ -77,3 +77,25 @@ describe("orchestrated sequential — tool call cost scaling", () => {
     expect(seq.totalCalls).toBeGreaterThan(par.totalCalls);
   });
 });
+
+describe("orchestrated — accumulatingContext is scoped to reasoning calls", () => {
+  // With reasoningSteps=1 + reflectionLoops=0 there is only ONE reasoning call,
+  // so the trace has nothing to accumulate regardless of tool count.
+  it("toggling stateful trace has no effect when reasoningCalls === 1", () => {
+    const cfgOn  = { ...baseCfg, reasoningSteps: 1, reflectionLoops: 0, toolCallsPerTask: 4, accumulatingContext: true  };
+    const cfgOff = { ...baseCfg, reasoningSteps: 1, reflectionLoops: 0, toolCallsPerTask: 4, accumulatingContext: false };
+    const on  = computeCostBreakdown(cfgOn);
+    const off = computeCostBreakdown(cfgOff);
+    expect(on.llmInputTokens).toBe(off.llmInputTokens);
+    expect(on.perTask).toBeCloseTo(off.perTask, 10);
+  });
+
+  it("toggling stateful trace DOES affect input when reasoningCalls > 1", () => {
+    // end_only mode: reasoningCalls = steps + loops = 3
+    const cfgOn  = { ...baseCfg, reasoningSteps: 2, reflectionLoops: 1, toolCallsPerTask: 0, accumulatingContext: true  };
+    const cfgOff = { ...baseCfg, reasoningSteps: 2, reflectionLoops: 1, toolCallsPerTask: 0, accumulatingContext: false };
+    const on  = computeCostBreakdown(cfgOn);
+    const off = computeCostBreakdown(cfgOff);
+    expect(on.llmInputTokens).toBeGreaterThan(off.llmInputTokens);
+  });
+});

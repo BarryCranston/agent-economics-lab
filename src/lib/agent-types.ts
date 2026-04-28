@@ -282,12 +282,21 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   // Avg tool-response tokens visible per call (already averaged across calls)
   const toolContext = cfg.avgToolResponseTokens * toolInclusionFactor;
 
-  const avgAccumulated = accumulating && totalCalls > 1
-    ? cfg.outputTokens * (totalCalls - 1) / 2
+  // Stateful reasoning trace: each reasoning call's output gets fed back into the
+  // next reasoning call's context. Scoped to reasoning calls only — tool
+  // round-trips have their own statefulness modeled via toolInclusionFactor.
+  // When disabled, reasoning calls are treated as stateless (each call gets only
+  // baseContext + tool responses).
+  const reasoningTraceTokens = accumulating && reasoningCalls > 1
+    ? cfg.outputTokens * (reasoningCalls - 1) / 2
     : 0;
 
-  const inputPerCall = baseContext + toolContext + avgAccumulated;
-  const llmInputTokens = inputPerCall * totalCalls;
+  // Reasoning calls bear the accumulated trace; tool round-trips do not.
+  const reasoningInputTokens = (baseContext + toolContext + reasoningTraceTokens) * reasoningCalls;
+  const toolInputTokens       = (baseContext + toolContext) * toolCalls;
+  const llmInputTokens = reasoningInputTokens + toolInputTokens;
+  const inputPerCall = totalCalls > 0 ? llmInputTokens / totalCalls : baseContext;
+
   // Output: regular outputTokens on every call + tool-call request payload on tool-emitting calls
   const toolCallRequestTokens = (cfg.toolCallRequestTokens ?? 0) * cfg.toolCallsPerTask;
   const llmOutputTokens = cfg.outputTokens * totalCalls + toolCallRequestTokens;
