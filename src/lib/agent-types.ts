@@ -277,6 +277,15 @@ interface PerTaskBreakdown {
   inputPerCall: number;
   totalCalls: number;
   toolInclusionFactor: number;
+  // Multi-modal split (zero for text-only models)
+  audioInputTokens: number;
+  audioOutputTokens: number;
+  textInputTokens: number;
+  textOutputTokens: number;
+  audioInputCost: number;
+  audioOutputCost: number;
+  textInputCost: number;
+  textOutputCost: number;
 }
 
 // ─── Path A: orchestrated ───────────────────────────────────────────────────
