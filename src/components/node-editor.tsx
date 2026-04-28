@@ -48,6 +48,8 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
     tools: "Tool Calls", rag: "Retrieval (RAG)", memory: "Agent Memory",
     reflection: "Reasoning & Reflection", cache: "Prompt Cache",
   };
+  const model = MODELS.find(m => m.id === cfg.model);
+  const isNativeReasoning = model?.modelType === "native_reasoning";
 
   return (
     <div className="space-y-5">
