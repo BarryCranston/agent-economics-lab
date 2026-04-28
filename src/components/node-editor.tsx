@@ -83,6 +83,10 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         <div className="space-y-5">
           <NumField label="Tool calls per task" value={cfg.toolCallsPerTask} onChange={v => onChange({ toolCallsPerTask: v })} min={0} max={20} />
           <NumField label="Avg tool response"   value={cfg.avgToolResponseTokens} onChange={v => onChange({ avgToolResponseTokens: v })} min={0} max={4000} step={50} suffix="tokens" />
+          <NumField label="Tool schemas (input, per call)" value={cfg.toolSchemaTokens ?? 0} onChange={v => onChange({ toolSchemaTokens: v })} min={0} max={10000} step={50} suffix="tokens" />
+          <p className="text-xs text-muted-foreground -mt-3">Sum of JSON-schema definitions for all registered MCP/API tools, sent on every LLM call. Rule of thumb: ~150 tokens per tool.</p>
+          <NumField label="Tool-call request (output, per call)" value={cfg.toolCallRequestTokens ?? 0} onChange={v => onChange({ toolCallRequestTokens: v })} min={0} max={2000} step={10} suffix="tokens" />
+          <p className="text-xs text-muted-foreground -mt-3">Tokens the model emits when invoking a tool (function name + JSON arguments). Typically 30–150.</p>
           {isNativeReasoning ? (
             <p className="text-xs text-muted-foreground">
               Native reasoning models orchestrate tool calls internally — execution pattern is not user-controllable. A fixed 0.6 inclusion factor is used.
