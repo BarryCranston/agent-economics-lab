@@ -345,9 +345,52 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const freshInputTokens = Math.max(0, llmInputTokens - intraCachedTokens - crossTaskCachedTokens);
   const cachedTotal = intraCachedTokens + crossTaskCachedTokens;
 
-  const llmInputCost = (freshInputTokens / 1_000_000) * model.input;
-  const cachedInputCost = (cachedTotal / 1_000_000) * cachedPrice;
-  const llmOutputCost = (llmOutputTokens / 1_000_000) * model.output;
+  // ─── Modality split (audio vs text) ──────────────────────────────────────
+  // For multi-modal models (e.g. realtime voice), the user voice input and the
+  // assistant speech output are billed at audio rates; everything else (system
+  // prompt, RAG, memory, tool schemas, tool responses, accumulated reasoning
+  // trace, tool-call request JSON) stays on text rates.
+  const mod = model.modalities;
+
+  // Audio input = user voice, present on every call (it's part of baseContext).
+  const audioInputTokensRaw = mod ? cfg.userInputTokens * totalCalls : 0;
+  // Audio output = assistant speech, one per call. Tool-call JSON is text.
+  const audioOutputTokens = mod ? cfg.outputTokens * totalCalls : 0;
+
+  // Apportion caching to text vs audio in proportion to their share of input.
+  const audioShare = mod && llmInputTokens > 0 ? audioInputTokensRaw / llmInputTokens : 0;
+  const audioCachedTokens = cachedTotal * audioShare;
+  const textCachedTokens  = cachedTotal - audioCachedTokens;
+  const audioFreshInputTokens = Math.max(0, audioInputTokensRaw - audioCachedTokens);
+  const textFreshInputTokens  = Math.max(0, freshInputTokens - audioFreshInputTokens);
+
+  let audioInputCost = 0, audioOutputCost = 0, textInputCost = 0, textOutputCost = 0;
+  let llmInputCost: number, cachedInputCost: number, llmOutputCost: number;
+
+  if (mod) {
+    const audioCachedPrice = mod.cachedAudioInput ?? mod.audioInput;
+    audioInputCost  = (audioFreshInputTokens / 1_000_000) * mod.audioInput
+                    + (audioCachedTokens     / 1_000_000) * audioCachedPrice;
+    audioOutputCost = (audioOutputTokens     / 1_000_000) * mod.audioOutput;
+    textInputCost   = (textFreshInputTokens  / 1_000_000) * model.input
+                    + (textCachedTokens      / 1_000_000) * cachedPrice;
+    textOutputCost  = ((llmOutputTokens - audioOutputTokens) / 1_000_000) * model.output;
+    llmInputCost    = audioInputCost - (audioCachedTokens / 1_000_000) * audioCachedPrice
+                    + textInputCost  - (textCachedTokens  / 1_000_000) * cachedPrice;
+    // Re-derive headline buckets so the existing dashboard fields stay coherent.
+    llmInputCost     = (audioFreshInputTokens / 1_000_000) * mod.audioInput
+                     + (textFreshInputTokens  / 1_000_000) * model.input;
+    cachedInputCost  = (audioCachedTokens / 1_000_000) * audioCachedPrice
+                     + (textCachedTokens  / 1_000_000) * cachedPrice;
+    llmOutputCost    = audioOutputCost + textOutputCost;
+  } else {
+    llmInputCost    = (freshInputTokens / 1_000_000) * model.input;
+    cachedInputCost = (cachedTotal      / 1_000_000) * cachedPrice;
+    llmOutputCost   = (llmOutputTokens  / 1_000_000) * model.output;
+    textInputCost   = llmInputCost + cachedInputCost;
+    textOutputCost  = llmOutputCost;
+  }
+
   const perTask = llmInputCost + cachedInputCost + llmOutputCost;
 
   return {
@@ -356,6 +399,11 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
     intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
     thinkingTokens: 0,
     inputPerCall, totalCalls, toolInclusionFactor,
+    audioInputTokens: audioInputTokensRaw,
+    audioOutputTokens,
+    textInputTokens: llmInputTokens - audioInputTokensRaw,
+    textOutputTokens: llmOutputTokens - audioOutputTokens,
+    audioInputCost, audioOutputCost, textInputCost, textOutputCost,
   };
 }
 
