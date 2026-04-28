@@ -140,18 +140,57 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         <div className="space-y-5">
           <NumField label="Reasoning steps" value={cfg.reasoningSteps} onChange={v => onChange({ reasoningSteps: v })} min={1} max={10} />
           <NumField label="Reflection loops" value={cfg.reflectionLoops} onChange={v => onChange({ reflectionLoops: v })} min={0} max={5} />
-          <p className="text-xs text-muted-foreground">Total LLM calls per task = steps × (1 + loops)</p>
+
+          <div className="space-y-2">
+            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Reflection architecture</Label>
+            <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-muted/30 p-1">
+              {([
+                ["end_only", "End of task"],
+                ["per_step", "Each step"],
+                ["parallel", "Parallel"],
+              ] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => onChange({ reflectionMode: val })}
+                  className={`rounded px-2 py-1.5 text-[11px] font-medium transition ${
+                    (cfg.reflectionMode ?? "end_only") === val
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              End: steps + loops. Each step: steps × (1+loops). Parallel: steps + min(1, loops).
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 p-3">
+            <div>
+              <Label className="text-xs font-mono uppercase tracking-wider">Stateful reasoning trace</Label>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Each call's output accumulates into next call's context.</p>
+            </div>
+            <Switch
+              checked={cfg.accumulatingContext ?? true}
+              onCheckedChange={(v) => onChange({ accumulatingContext: v })}
+            />
+          </div>
         </div>
       )}
 
       {nodeKey === "cache" && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Cache hit rate</Label>
+            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Cross-task cache hit rate</Label>
             <div className="text-numeric text-sm text-primary">{Math.round(cfg.cacheHitRate * 100)}%</div>
           </div>
           <Slider value={[cfg.cacheHitRate * 100]} onValueChange={([v]) => onChange({ cacheHitRate: v / 100 })} min={0} max={95} step={5} />
-          <p className="text-xs text-muted-foreground">Fraction of input tokens served at cached price.</p>
+          <p className="text-xs text-muted-foreground">
+            Probability call 1 finds the system prompt warm from a prior task. The system prompt on calls 2..N is always cached intra-task.
+          </p>
         </div>
       )}
     </div>
