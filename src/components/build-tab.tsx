@@ -51,11 +51,7 @@ export function BuildTab({ uc }: { uc: UseCase }) {
   const set = (patch: Partial<BuildCost>) =>
     updateCase(uc.id, { build: { ...uc.build, ...patch } });
 
-  const toggleAsset = (id: string, enabled: boolean) =>
-    set({ reuseAssets: uc.build.reuseAssets.map(a => a.id === id ? { ...a, enabled } : a) });
 
-  const updateAsset = (id: string, patch: Partial<ReuseAsset>) =>
-    set({ reuseAssets: uc.build.reuseAssets.map(a => a.id === id ? { ...a, ...patch } : a) });
 
   return (
     <div className="rounded-xl border border-border bg-card/60 p-6">
