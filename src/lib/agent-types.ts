@@ -283,11 +283,17 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const llmInputTokens = inputPerCall * totalCalls;
   const llmOutputTokens = cfg.outputTokens * totalCalls;
 
+  // Caching only applies when the user enables it (cacheHitRate > 0).
+  // The slider acts as a master switch for both intra- and cross-task caching.
+  const rate = Math.min(Math.max(effectiveRate, 0), 1);
+  const cachingEnabled = rate > 0;
+
   // Intra-task caching: system prompt cached on calls 2..N
-  const intraCachedTokens = cfg.systemPromptTokens * Math.max(0, totalCalls - 1);
+  const intraCachedTokens = cachingEnabled
+    ? cfg.systemPromptTokens * Math.max(0, totalCalls - 1)
+    : 0;
 
   // Cross-task caching: rate applies to call 1's full input
-  const rate = Math.min(Math.max(effectiveRate, 0), 1);
   const crossTaskCachedTokens = inputPerCall * rate;
 
   const freshInputTokens = Math.max(0, llmInputTokens - intraCachedTokens - crossTaskCachedTokens);
