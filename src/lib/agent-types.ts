@@ -62,13 +62,24 @@ export interface AgentConfig {
   memoryEnabled: boolean;
   memoryContextTokens: number;
 
-  // Caching
-  cacheHitRate: number;           // 0..1 fraction of input tokens served from cache
+  // Caching (cross-task warm cache probability for the cold first call)
+  cacheHitRate: number;           // 0..1
+
+  // Reasoning architecture
+  reflectionMode?: ReflectionMode;     // default 'end_only'
+  accumulatingContext?: boolean;       // stateful reasoning trace, default true
+  toolUsePattern?: ToolUsePattern;     // default 'sequential'
+
+  // Optional volume-driven cache warming (only affects per-year/per-month aggregates)
+  volumeCachingEnabled?: boolean;      // default false
 
   // Volume
   tasksPerDay: number;
   daysPerMonth: number;
 }
+
+export type ReflectionMode = "per_step" | "end_only" | "parallel";
+export type ToolUsePattern = "sequential" | "parallel";
 
 export const DEFAULT_AGENT: AgentConfig = {
   name: "Support Agent",
@@ -88,72 +99,205 @@ export const DEFAULT_AGENT: AgentConfig = {
   memoryEnabled: true,
   memoryContextTokens: 600,
   cacheHitRate: 0.35,
+  reflectionMode: "end_only",
+  accumulatingContext: true,
+  toolUsePattern: "sequential",
+  volumeCachingEnabled: false,
   tasksPerDay: 1200,
   daysPerMonth: 30,
 };
 
 export interface CostBreakdown {
-  llmInputTokens: number;
+  // Token totals
+  llmInputTokens: number;          // total input tokens billed (fresh + cached)
   llmOutputTokens: number;
-  cachedInputTokens: number;
+  cachedInputTokens: number;       // intra + cross-task
+  freshInputTokens: number;
+  intraCachedTokens: number;
+  crossTaskCachedTokens: number;
   embeddingTokens: number;
 
+  // Cost components
   llmInputCost: number;
   llmOutputCost: number;
   cachedInputCost: number;
   embeddingCost: number;
 
+  // Aggregates
   perTask: number;
   perDay: number;
   perMonth: number;
+  perYear: number;                 // honors volume-caching curve when enabled
+
+  // Intermediates (debug/results)
+  totalCalls: number;
+  inputPerCall: number;            // average per-call input (post accumulation)
+  toolInclusionFactor: number;
+  effectiveCacheRate: number;      // rate actually applied to call 1
+  monthlyPerTask?: number[];       // length 12 when volumeCachingEnabled, else undefined
 
   components: { label: string; cost: number; color: string }[];
 }
 
-export function computeCost(cfg: AgentConfig): CostBreakdown {
+// ─── Reflection / call-count model ───────────────────────────────────────────
+function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): number {
+  const s = Math.max(1, steps);
+  const l = Math.max(0, loops);
+  switch (mode) {
+    case "per_step":
+      return s * (1 + l);
+    case "parallel":
+      return s + Math.min(1, l);
+    case "end_only":
+    default:
+      return s + l;
+  }
+}
+
+// ─── Tool inclusion factor ──────────────────────────────────────────────────
+function computeToolInclusionFactor(toolCalls: number, pattern: ToolUsePattern): number {
+  if (toolCalls <= 0) return 0;
+  if (pattern === "parallel") return 0.6;
+  // sequential: average inclusion as responses accumulate per tool
+  return toolCalls > 1 ? (toolCalls - 1) / (2 * toolCalls) : 0;
+}
+
+// ─── Volume warming curve ───────────────────────────────────────────────────
+export function effectiveCacheHitRate(baseRate: number, tasksPerDay: number): number {
+  const maxRate = 0.95;
+  const base = Math.min(Math.max(baseRate, 0), 1);
+  if (tasksPerDay <= 0) return base;
+  const warming = 1 - Math.exp(-tasksPerDay / 200);
+  return base + (Math.max(maxRate - base, 0)) * warming;
+}
+
+// ─── Core per-task cost at a specific effective cache rate ──────────────────
+interface PerTaskBreakdown {
+  perTask: number;
+  llmInputCost: number;
+  cachedInputCost: number;
+  llmOutputCost: number;
+  llmInputTokens: number;
+  llmOutputTokens: number;
+  intraCachedTokens: number;
+  crossTaskCachedTokens: number;
+  freshInputTokens: number;
+  inputPerCall: number;
+  totalCalls: number;
+  toolInclusionFactor: number;
+}
+
+function computePerTask(cfg: AgentConfig, effectiveRate: number): PerTaskBreakdown {
   const model = MODELS.find(m => m.id === cfg.model)!;
+  const cachedPrice = model.cachedInput ?? model.input;
 
-  const totalCalls = Math.max(1, cfg.reasoningSteps) * (1 + cfg.reflectionLoops);
+  const reflectionMode: ReflectionMode = cfg.reflectionMode ?? "end_only";
+  const toolUsePattern: ToolUsePattern = cfg.toolUsePattern ?? "sequential";
+  const accumulating = cfg.accumulatingContext ?? true;
 
-  // Per-call input context: system + user + (rag) + (memory) + accumulated tool responses
+  const totalCalls = computeTotalCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
+
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
   const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
-  const toolContext = cfg.toolCallsPerTask * cfg.avgToolResponseTokens;
 
-  // Approximation: each call sees baseContext + a fraction of accumulated tool tokens
-  const inputPerCall = baseContext + toolContext * 0.6;
+  const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
+  const toolContextAdjusted = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
+
+  // Accumulating reasoning trace: avg extra context = output × (N-1)/2
+  const avgAccumulated = accumulating && totalCalls > 1
+    ? cfg.outputTokens * (totalCalls - 1) / 2
+    : 0;
+
+  const inputPerCall = baseContext + toolContextAdjusted + avgAccumulated;
   const llmInputTokens = inputPerCall * totalCalls;
   const llmOutputTokens = cfg.outputTokens * totalCalls;
 
-  const cacheRate = Math.min(Math.max(cfg.cacheHitRate, 0), 1);
-  const cachedInputTokens = llmInputTokens * cacheRate;
-  const freshInputTokens = llmInputTokens - cachedInputTokens;
+  // Intra-task caching: system prompt is identical on calls 2..N → always cached
+  const intraCachedTokens = cfg.systemPromptTokens * Math.max(0, totalCalls - 1);
 
-  const cachedRate = model.cachedInput ?? model.input;
+  // Cross-task caching: only call 1 may be cold; user-config rate applies to its full input
+  const rate = Math.min(Math.max(effectiveRate, 0), 1);
+  const crossTaskCachedTokens = inputPerCall * rate;
+
+  const freshInputTokens = Math.max(0, llmInputTokens - intraCachedTokens - crossTaskCachedTokens);
+  const cachedTotal = intraCachedTokens + crossTaskCachedTokens;
 
   const llmInputCost = (freshInputTokens / 1_000_000) * model.input;
-  const cachedInputCost = (cachedInputTokens / 1_000_000) * cachedRate;
+  const cachedInputCost = (cachedTotal / 1_000_000) * cachedPrice;
   const llmOutputCost = (llmOutputTokens / 1_000_000) * model.output;
-
-  // Embedding the source corpus is treated as a one-off cost outside this model.
-  const embeddingTokens = 0;
-  const embeddingCost = 0;
-
   const perTask = llmInputCost + cachedInputCost + llmOutputCost;
-  const perDay = perTask * cfg.tasksPerDay;
+
+  return {
+    perTask, llmInputCost, cachedInputCost, llmOutputCost,
+    llmInputTokens, llmOutputTokens,
+    intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
+    inputPerCall, totalCalls, toolInclusionFactor,
+  };
+}
+
+export function computeCost(cfg: AgentConfig): CostBreakdown {
+  return computeCostBreakdown(cfg);
+}
+
+export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
+  const baseRate = Math.min(Math.max(cfg.cacheHitRate, 0), 1);
+
+  // Use the configured (cold) rate for the headline per-task figure; volume curve only
+  // smooths the per-year aggregate so the per-task editor stays predictable.
+  const headline = computePerTask(cfg, baseRate);
+
+  let perYear: number;
+  let monthlyPerTask: number[] | undefined;
+
+  if (cfg.volumeCachingEnabled) {
+    monthlyPerTask = [];
+    let yearSum = 0;
+    const tasksPerMonth = cfg.tasksPerDay * cfg.daysPerMonth;
+    for (let m = 0; m < 12; m++) {
+      // Volume ramps with months in flight (linear ramp by month index +1)
+      const monthlyVolume = cfg.tasksPerDay * (m + 1) / 12 * (cfg.daysPerMonth / cfg.daysPerMonth);
+      const eff = effectiveCacheHitRate(baseRate, monthlyVolume + cfg.tasksPerDay);
+      const m_ = computePerTask(cfg, eff);
+      monthlyPerTask.push(m_.perTask);
+      yearSum += m_.perTask * tasksPerMonth;
+    }
+    perYear = yearSum;
+  } else {
+    perYear = headline.perTask * cfg.tasksPerDay * 365;
+  }
+
+  const perDay = headline.perTask * cfg.tasksPerDay;
   const perMonth = perDay * cfg.daysPerMonth;
 
   const components = [
-    { label: "Input (fresh)",  cost: llmInputCost,    color: "var(--cyan)" },
-    { label: "Input (cached)", cost: cachedInputCost, color: "var(--emerald)" },
-    { label: "Output",         cost: llmOutputCost,   color: "var(--amber)" },
+    { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
+    { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
+    { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
   ];
 
   return {
-    llmInputTokens, llmOutputTokens, cachedInputTokens, embeddingTokens,
-    llmInputCost, llmOutputCost, cachedInputCost, embeddingCost,
-    perTask, perDay, perMonth, components,
+    llmInputTokens: headline.llmInputTokens,
+    llmOutputTokens: headline.llmOutputTokens,
+    cachedInputTokens: headline.intraCachedTokens + headline.crossTaskCachedTokens,
+    freshInputTokens: headline.freshInputTokens,
+    intraCachedTokens: headline.intraCachedTokens,
+    crossTaskCachedTokens: headline.crossTaskCachedTokens,
+    embeddingTokens: 0,
+    llmInputCost: headline.llmInputCost,
+    llmOutputCost: headline.llmOutputCost,
+    cachedInputCost: headline.cachedInputCost,
+    embeddingCost: 0,
+    perTask: headline.perTask,
+    perDay,
+    perMonth,
+    perYear,
+    totalCalls: headline.totalCalls,
+    inputPerCall: headline.inputPerCall,
+    toolInclusionFactor: headline.toolInclusionFactor,
+    effectiveCacheRate: baseRate,
+    monthlyPerTask,
+    components,
   };
 }
 
