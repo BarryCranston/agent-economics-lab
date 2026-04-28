@@ -66,6 +66,19 @@ export function CostDashboard({ cfg, cost }: Props) {
         />
       </div>
 
+      {/* Modifiers — non-payload parameters that shape the bill */}
+      <div className="space-y-2">
+        <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
+          Modifiers
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <ModChip icon={Cpu}      label="Model"  value={model.label}                                  accent="var(--cyan)" />
+          <ModChip icon={Zap}      label="Cache"  value={`${Math.round(cfg.cacheHitRate * 100)}%`}     accent="var(--emerald)" />
+          <ModChip icon={Repeat}   label="Loops"  value={`${cfg.reasoningSteps}×${1 + cfg.reflectionLoops}`} accent="var(--amber)" />
+          <ModChip icon={Activity} label="Volume" value={`${cfg.tasksPerDay.toLocaleString()}/d`}      accent="var(--magenta)" />
+        </div>
+      </div>
+
       {/* Stacked bar */}
       <div className="space-y-3">
         <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
