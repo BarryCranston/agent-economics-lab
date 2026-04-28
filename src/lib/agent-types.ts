@@ -275,7 +275,8 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
 
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
-  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+  const toolSchemaTokens = cfg.toolCallsPerTask > 0 ? (cfg.toolSchemaTokens ?? 0) : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens + toolSchemaTokens;
 
   const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
   // Avg tool-response tokens visible per call (already averaged across calls)
@@ -287,7 +288,9 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
 
   const inputPerCall = baseContext + toolContext + avgAccumulated;
   const llmInputTokens = inputPerCall * totalCalls;
-  const llmOutputTokens = cfg.outputTokens * totalCalls;
+  // Output: regular outputTokens on every call + tool-call request payload on tool-emitting calls
+  const toolCallRequestTokens = (cfg.toolCallRequestTokens ?? 0) * cfg.toolCallsPerTask;
+  const llmOutputTokens = cfg.outputTokens * totalCalls + toolCallRequestTokens;
 
   // Caching only applies when the user enables it (cacheHitRate > 0).
   // The slider acts as a master switch for both intra- and cross-task caching.
