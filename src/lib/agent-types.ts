@@ -1,10 +1,11 @@
 export type ModelId =
-  | "gpt-4o"
-  | "gpt-4o-mini"
-  | "o1"
-  | "claude-sonnet-4"
-  | "claude-haiku-4"
-  | "claude-opus-4"
+  | "gpt-5.5-pro"
+  | "gpt-5.5"
+  | "gpt-5.4"
+  | "gpt-4.1-nano"
+  | "claude-opus-4-6"
+  | "claude-sonnet-4-6"
+  | "claude-haiku-4-5"
   | "gemini-2.5-pro"
   | "gemini-2.5-flash";
 
@@ -18,15 +19,17 @@ export interface ModelPricing {
   cachedInput?: number;
 }
 
+// Pricing reference: April 2026 published rates (USD per 1M tokens)
 export const MODELS: ModelPricing[] = [
-  { id: "gpt-4o",         label: "GPT-4o",            provider: "OpenAI",    input: 2.50,  output: 10.00, cachedInput: 1.25 },
-  { id: "gpt-4o-mini",    label: "GPT-4o mini",       provider: "OpenAI",    input: 0.15,  output: 0.60,  cachedInput: 0.075 },
-  { id: "o1",             label: "o1 (reasoning)",    provider: "OpenAI",    input: 15.00, output: 60.00, cachedInput: 7.50 },
-  { id: "claude-opus-4",  label: "Claude Opus 4",     provider: "Anthropic", input: 15.00, output: 75.00, cachedInput: 1.50 },
-  { id: "claude-sonnet-4",label: "Claude Sonnet 4",   provider: "Anthropic", input: 3.00,  output: 15.00, cachedInput: 0.30 },
-  { id: "claude-haiku-4", label: "Claude Haiku 4",    provider: "Anthropic", input: 0.80,  output: 4.00,  cachedInput: 0.08 },
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro",    provider: "Google",    input: 1.25,  output: 10.00, cachedInput: 0.31 },
-  { id: "gemini-2.5-flash",label:"Gemini 2.5 Flash",  provider: "Google",    input: 0.075, output: 0.30,  cachedInput: 0.019 },
+  { id: "gpt-5.5-pro",     label: "GPT-5.5 Pro",       provider: "OpenAI",    input: 30.00, output: 180.00, cachedInput: 3.00 },
+  { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    input: 5.00,  output: 30.00,  cachedInput: 0.50 },
+  { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    input: 1.50,  output: 8.00,   cachedInput: 0.15 },
+  { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    input: 0.10,  output: 0.40,   cachedInput: 0.025 },
+  { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", input: 15.00, output: 75.00,  cachedInput: 1.50 },
+  { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
+  { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
+  { id: "gemini-2.5-pro",  label: "Gemini 2.5 Pro",    provider: "Google",    input: 1.25,  output: 10.00,  cachedInput: 0.31 },
+  { id: "gemini-2.5-flash",label: "Gemini 2.5 Flash",  provider: "Google",    input: 0.075, output: 0.30,   cachedInput: 0.019 },
 ];
 
 export interface AgentConfig {
@@ -67,7 +70,7 @@ export interface AgentConfig {
 
 export const DEFAULT_AGENT: AgentConfig = {
   name: "Support Agent",
-  model: "gpt-4o",
+  model: "gpt-5.5",
   systemPromptTokens: 800,
   userInputTokens: 350,
   outputTokens: 500,
