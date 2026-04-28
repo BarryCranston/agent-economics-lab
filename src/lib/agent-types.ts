@@ -375,9 +375,7 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
     textInputCost   = (textFreshInputTokens  / 1_000_000) * model.input
                     + (textCachedTokens      / 1_000_000) * cachedPrice;
     textOutputCost  = ((llmOutputTokens - audioOutputTokens) / 1_000_000) * model.output;
-    llmInputCost    = audioInputCost - (audioCachedTokens / 1_000_000) * audioCachedPrice
-                    + textInputCost  - (textCachedTokens  / 1_000_000) * cachedPrice;
-    // Re-derive headline buckets so the existing dashboard fields stay coherent.
+    // Headline buckets stay coherent with the rest of the dashboard:
     llmInputCost     = (audioFreshInputTokens / 1_000_000) * mod.audioInput
                      + (textFreshInputTokens  / 1_000_000) * model.input;
     cachedInputCost  = (audioCachedTokens / 1_000_000) * audioCachedPrice
