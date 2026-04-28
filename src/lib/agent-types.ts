@@ -3,6 +3,11 @@ export type ModelId =
   | "gpt-5.5"
   | "gpt-5.4"
   | "gpt-4.1-nano"
+  | "gpt-realtime-pro"
+  | "gpt-realtime"
+  | "gpt-realtime-mini"
+  | "gpt-4o-realtime"
+  | "gpt-4o-mini-realtime"
   | "claude-opus-4-6"
   | "claude-sonnet-4-6"
   | "claude-haiku-4-5"
@@ -25,6 +30,11 @@ export const MODELS: ModelPricing[] = [
   { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    input: 5.00,  output: 30.00,  cachedInput: 0.50 },
   { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    input: 1.50,  output: 8.00,   cachedInput: 0.15 },
   { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    input: 0.10,  output: 0.40,   cachedInput: 0.025 },
+  { id: "gpt-realtime-pro",    label: "GPT Realtime Pro (audio)",      provider: "OpenAI", input: 64.00, output: 128.00, cachedInput: 6.40 },
+  { id: "gpt-realtime",        label: "GPT Realtime (audio)",          provider: "OpenAI", input: 32.00, output: 64.00,  cachedInput: 3.20 },
+  { id: "gpt-realtime-mini",   label: "GPT Realtime mini (audio)",     provider: "OpenAI", input: 10.00, output: 20.00,  cachedInput: 1.00 },
+  { id: "gpt-4o-realtime",     label: "GPT-4o Realtime (audio)",       provider: "OpenAI", input: 40.00, output: 80.00,  cachedInput: 2.50 },
+  { id: "gpt-4o-mini-realtime",label: "GPT-4o mini Realtime (audio)",  provider: "OpenAI", input: 10.00, output: 20.00,  cachedInput: 0.30 },
   { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", input: 15.00, output: 75.00,  cachedInput: 1.50 },
   { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
   { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
