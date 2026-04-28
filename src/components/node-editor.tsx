@@ -95,11 +95,9 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
           </div>
           <NumField label="Chunks retrieved" value={cfg.ragChunks} onChange={v => onChange({ ragChunks: v })} min={0} max={30} />
           <NumField label="Tokens per chunk" value={cfg.ragChunkTokens} onChange={v => onChange({ ragChunkTokens: v })} min={0} max={2000} step={50} suffix="tokens" />
-          <NumField label="Embedding tokens" value={cfg.embeddingTokensPerTask} onChange={v => onChange({ embeddingTokensPerTask: v })} min={0} max={5000} step={50} suffix="tokens" />
-          <div className="space-y-2">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Embedding price ($/1M)</Label>
-            <Input type="number" step="0.01" value={cfg.embeddingPricePerM} onChange={e => onChange({ embeddingPricePerM: Number(e.target.value) || 0 })} className="font-mono" />
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Only the retrieval payload is counted as variable input tokens. Embedding the source corpus is treated as a one-off cost outside this model.
+          </p>
         </div>
       )}
 
@@ -129,13 +127,6 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
           </div>
           <Slider value={[cfg.cacheHitRate * 100]} onValueChange={([v]) => onChange({ cacheHitRate: v / 100 })} min={0} max={95} step={5} />
           <p className="text-xs text-muted-foreground">Fraction of input tokens served at cached price.</p>
-        </div>
-      )}
-
-      {nodeKey === "volume" && (
-        <div className="space-y-5">
-          <NumField label="Tasks per day" value={cfg.tasksPerDay} onChange={v => onChange({ tasksPerDay: v })} min={0} max={100000} step={50} />
-          <NumField label="Days per month" value={cfg.daysPerMonth} onChange={v => onChange({ daysPerMonth: v })} min={1} max={31} />
         </div>
       )}
     </div>
