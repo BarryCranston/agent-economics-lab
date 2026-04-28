@@ -16,13 +16,16 @@ interface NodeDef {
   label: string;
   icon: LucideIcon;
   accent: string; // css var
+  /** "input" / "output" payloads consume tokens and get a dotted connector to the agent.
+   *  "modifier" nodes change pricing/volume but don't add a token payload. */
+  flow: "input" | "output" | "modifier";
   summary: (cfg: AgentConfig, cost: CostBreakdown) => string;
   hint: (cfg: AgentConfig) => string;
 }
 
 const NODES: NodeDef[] = [
   {
-    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)",
+    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)", flow: "modifier",
     summary: (cfg) => MODELS.find(m => m.id === cfg.model)?.label ?? "—",
     hint: (cfg) => {
       const m = MODELS.find(x => x.id === cfg.model)!;
@@ -30,47 +33,47 @@ const NODES: NodeDef[] = [
     },
   },
   {
-    key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)",
+    key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens)} tokens`,
     hint: () => "Instructions & persona",
   },
   {
-    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)",
+    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.userInputTokens)} tokens`,
     hint: () => "User input per task",
   },
   {
-    key: "output", label: "Output", icon: Send, accent: "var(--amber)",
+    key: "output", label: "Output", icon: Send, accent: "var(--amber)", flow: "output",
     summary: (cfg) => `${fmtTokens(cfg.outputTokens)} tokens`,
     hint: () => "Generated response budget",
   },
   {
-    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)",
+    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)", flow: "input",
     summary: (cfg) => `${cfg.toolCallsPerTask}× · ${fmtTokens(cfg.avgToolResponseTokens)} avg`,
     hint: () => "Function calls per task",
   },
   {
-    key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)",
+    key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)", flow: "input",
     summary: (cfg) => cfg.ragEnabled ? `${cfg.ragChunks} chunks · ${fmtTokens(cfg.ragChunkTokens)}` : "off",
     hint: () => "Retrieved context + embeddings",
   },
   {
-    key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)",
+    key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)", flow: "input",
     summary: (cfg) => cfg.memoryEnabled ? `${fmtTokens(cfg.memoryContextTokens)} ctx` : "off",
     hint: () => "Persistent agent state",
   },
   {
-    key: "reflection", label: "Reflection", icon: Repeat, accent: "var(--amber)",
+    key: "reflection", label: "Reflection", icon: Repeat, accent: "var(--amber)", flow: "modifier",
     summary: (cfg) => `${cfg.reasoningSteps} steps · ${cfg.reflectionLoops} loops`,
     hint: () => "Multi-step reasoning passes",
   },
   {
-    key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)",
+    key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)", flow: "modifier",
     summary: (cfg) => `${Math.round(cfg.cacheHitRate * 100)}% hit rate`,
     hint: () => "Prompt cache savings",
   },
   {
-    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)",
+    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)", flow: "modifier",
     summary: (cfg) => `${cfg.tasksPerDay.toLocaleString()}/day`,
     hint: (cfg) => `${(cfg.tasksPerDay * cfg.daysPerMonth).toLocaleString()} per month`,
   },
@@ -100,26 +103,35 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
 
   return (
     <div className="relative h-full w-full overflow-hidden grid-bg">
-      {/* Connector lines */}
+      {/* Connector lines — only for input/output payload nodes */}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
         <defs>
-          <linearGradient id="line-grad" x1="0" x2="1">
-            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.7" />
+          <linearGradient id="line-grad-input" x1="0" x2="1">
+            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.75" />
             <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.15" />
           </linearGradient>
+          <linearGradient id="line-grad-output" x1="1" x2="0">
+            <stop offset="0%" stopColor="var(--amber)" stopOpacity="0.75" />
+            <stop offset="100%" stopColor="var(--amber)" stopOpacity="0.15" />
+          </linearGradient>
         </defs>
-        {positions.map((p, i) => (
-          <line
-            key={i}
-            x1="50%" y1="50%"
-            x2={p.left} y2={p.top}
-            stroke="url(#line-grad)"
-            strokeWidth={active === NODES[i].key ? 1.6 : 1}
-            strokeDasharray="3 6"
-            className={active === NODES[i].key ? "animate-dash" : ""}
-            opacity={active && active !== NODES[i].key ? 0.25 : 0.85}
-          />
-        ))}
+        {positions.map((p, i) => {
+          const node = NODES[i];
+          if (node.flow === "modifier") return null;
+          const grad = node.flow === "output" ? "url(#line-grad-output)" : "url(#line-grad-input)";
+          return (
+            <line
+              key={i}
+              x1="50%" y1="50%"
+              x2={p.left} y2={p.top}
+              stroke={grad}
+              strokeWidth={active === node.key ? 1.6 : 1}
+              strokeDasharray="3 6"
+              className={active === node.key ? "animate-dash" : ""}
+              opacity={active && active !== node.key ? 0.25 : 0.9}
+            />
+          );
+        })}
       </svg>
 
       {/* Pulsing rings under agent */}

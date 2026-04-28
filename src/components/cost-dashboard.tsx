@@ -1,4 +1,5 @@
-import { type AgentConfig, type CostBreakdown, fmtUSD, fmtTokens } from "@/lib/agent-types";
+import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens } from "@/lib/agent-types";
+import { Cpu, Repeat, Zap, Activity, type LucideIcon } from "lucide-react";
 
 interface Props {
   cfg: AgentConfig;
@@ -20,8 +21,25 @@ function Stat({ label, value, sub, accent }: { label: string; value: string; sub
   );
 }
 
+function ModChip({ icon: Icon, label, value, accent }: { icon: LucideIcon; label: string; value: string; accent: string }) {
+  return (
+    <div
+      className="flex items-center gap-2 rounded-md border px-2.5 py-1.5"
+      style={{
+        borderColor: `color-mix(in oklab, ${accent} 35%, transparent)`,
+        backgroundColor: `color-mix(in oklab, ${accent} 10%, transparent)`,
+      }}
+    >
+      <Icon className="h-3 w-3" style={{ color: accent }} />
+      <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-numeric text-[11px] text-foreground ml-auto">{value}</span>
+    </div>
+  );
+}
+
 export function CostDashboard({ cfg, cost }: Props) {
   const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
+  const model = MODELS.find(m => m.id === cfg.model)!;
 
   return (
     <div className="space-y-5">
@@ -46,6 +64,19 @@ export function CostDashboard({ cfg, cost }: Props) {
           value={fmtUSD(cost.perMonth * 12)}
           sub="extrapolated from monthly"
         />
+      </div>
+
+      {/* Modifiers — non-payload parameters that shape the bill */}
+      <div className="space-y-2">
+        <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
+          Modifiers
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <ModChip icon={Cpu}      label="Model"  value={model.label}                                  accent="var(--cyan)" />
+          <ModChip icon={Zap}      label="Cache"  value={`${Math.round(cfg.cacheHitRate * 100)}%`}     accent="var(--emerald)" />
+          <ModChip icon={Repeat}   label="Loops"  value={`${cfg.reasoningSteps}×${1 + cfg.reflectionLoops}`} accent="var(--amber)" />
+          <ModChip icon={Activity} label="Volume" value={`${cfg.tasksPerDay.toLocaleString()}/d`}      accent="var(--magenta)" />
+        </div>
       </div>
 
       {/* Stacked bar */}
