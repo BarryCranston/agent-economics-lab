@@ -135,7 +135,11 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <ModChip icon={Zap}    label="Cache" value={`${Math.round(cfg.cacheHitRate * 100)}%`}            accent="var(--emerald)" />
-          <ModChip icon={Repeat} label="Calls" value={`${cost.totalCalls}`}                                 accent="var(--amber)" />
+          {cost.modelType === "native_reasoning" ? (
+            <ModChip icon={Repeat} label="Think" value={fmtTokens(cost.thinkingTokens)} accent="var(--violet, #a78bfa)" />
+          ) : (
+            <ModChip icon={Repeat} label="Calls" value={`${cost.totalCalls}`} accent="var(--amber)" />
+          )}
         </div>
       </div>
 
@@ -180,15 +184,54 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
           <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.freshInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
-          <div className="mt-2 flex justify-between border-t border-border pt-1.5 text-[10px] text-muted-foreground">
-            <span>↳ intra-task cached</span><span className="text-numeric">{fmtTokens(cost.intraCachedTokens)}</span>
-          </div>
-          <div className="flex justify-between text-[10px] text-muted-foreground">
-            <span>↳ cross-task cached</span><span className="text-numeric">{fmtTokens(cost.crossTaskCachedTokens)}</span>
-          </div>
-          
+          {cost.modelType === "native_reasoning" && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Thinking</span>
+              <span className="text-numeric text-[color:var(--violet,#a78bfa)]">{fmtTokens(cost.thinkingTokens)}</span>
+            </div>
+          )}
+          {cost.modelType === "orchestrated" && cost.intraCachedTokens > 0 && (
+            <>
+              <div className="mt-2 flex justify-between border-t border-border pt-1.5 text-[10px] text-muted-foreground">
+                <span>↳ intra-task cached</span><span className="text-numeric">{fmtTokens(cost.intraCachedTokens)}</span>
+              </div>
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <span>↳ cross-task cached</span><span className="text-numeric">{fmtTokens(cost.crossTaskCachedTokens)}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
+
+      {/* Alternate model class callout */}
+      {(() => {
+        const alt = computeAlternateClassCost(cfg);
+        if (!alt) return null;
+        const delta = alt.perTask - cost.perTask;
+        const pct = cost.perTask > 0 ? (delta / cost.perTask) * 100 : 0;
+        const cheaper = delta < 0;
+        return (
+          <div className="rounded-lg border border-dashed border-border bg-card/40 p-3 text-xs">
+            <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground mb-1">
+              Alternate model class
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground truncate">
+                On <span className="text-foreground">{alt.modelLabel}</span>
+              </span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-numeric text-foreground">{fmtUSD(alt.perTask)}</span>
+                <span
+                  className="text-numeric text-[10px]"
+                  style={{ color: cheaper ? "var(--emerald)" : "var(--amber)" }}
+                >
+                  {cheaper ? "−" : "+"}{Math.abs(pct).toFixed(0)}%
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
