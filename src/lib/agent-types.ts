@@ -97,6 +97,10 @@ export interface AgentConfig {
   // Tools
   toolCallsPerTask: number;
   avgToolResponseTokens: number;
+  /** Tool/function schemas sent on every LLM call (input). E.g. ~150 tokens × number of registered MCP/API tools. */
+  toolSchemaTokens?: number;
+  /** Tokens emitted by the model per tool call request (function name + JSON args). Counted as output. */
+  toolCallRequestTokens?: number;
 
   // RAG / retrieval
   ragEnabled: boolean;
@@ -139,6 +143,8 @@ export const DEFAULT_AGENT: AgentConfig = {
   reflectionLoops: 1,
   toolCallsPerTask: 3,
   avgToolResponseTokens: 400,
+  toolSchemaTokens: 600,        // ~4 tools × ~150 tokens of JSON schema
+  toolCallRequestTokens: 50,    // function name + small JSON args block
   ragEnabled: true,
   ragChunks: 5,
   ragChunkTokens: 350,
@@ -269,7 +275,8 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
 
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
-  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+  const toolSchemaTokens = cfg.toolCallsPerTask > 0 ? (cfg.toolSchemaTokens ?? 0) : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens + toolSchemaTokens;
 
   const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
   // Avg tool-response tokens visible per call (already averaged across calls)
@@ -281,7 +288,9 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
 
   const inputPerCall = baseContext + toolContext + avgAccumulated;
   const llmInputTokens = inputPerCall * totalCalls;
-  const llmOutputTokens = cfg.outputTokens * totalCalls;
+  // Output: regular outputTokens on every call + tool-call request payload on tool-emitting calls
+  const toolCallRequestTokens = (cfg.toolCallRequestTokens ?? 0) * cfg.toolCallsPerTask;
+  const llmOutputTokens = cfg.outputTokens * totalCalls + toolCallRequestTokens;
 
   // Caching only applies when the user enables it (cacheHitRate > 0).
   // The slider acts as a master switch for both intra- and cross-task caching.
@@ -328,7 +337,8 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
 
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
-  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+  const toolSchemaTokens = cfg.toolCallsPerTask > 0 ? (cfg.toolSchemaTokens ?? 0) : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens + toolSchemaTokens;
 
   // Sequential/parallel distinction not meaningful; brief specifies 0.6
   const toolInclusionFactor = cfg.toolCallsPerTask > 0 ? 0.6 : 0;
@@ -336,7 +346,8 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
 
   const inputPerCall = baseContext + toolContext;
   const llmInputTokens = inputPerCall;
-  const llmOutputTokens = cfg.outputTokens;
+  const toolCallRequestTokens = (cfg.toolCallRequestTokens ?? 0) * cfg.toolCallsPerTask;
+  const llmOutputTokens = cfg.outputTokens + toolCallRequestTokens;
 
   // No intra-task cache (single call). Cross-task only.
   const rate = Math.min(Math.max(effectiveRate, 0), 1);
