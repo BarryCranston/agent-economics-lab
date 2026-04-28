@@ -58,7 +58,20 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
 
       {/* Model selector — pricing source for the projection */}
       <div className="space-y-2 rounded-lg border border-border bg-card/60 p-4">
-        <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Model</Label>
+        <div className="flex items-center justify-between">
+          <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Model</Label>
+          <span
+            className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded"
+            style={{
+              color: model.modelType === "native_reasoning" ? "var(--violet, #a78bfa)" : "var(--cyan)",
+              backgroundColor: model.modelType === "native_reasoning"
+                ? "color-mix(in oklab, var(--violet, #a78bfa) 15%, transparent)"
+                : "color-mix(in oklab, var(--cyan) 15%, transparent)",
+            }}
+          >
+            {model.modelType === "native_reasoning" ? "Native reasoning" : "Orchestrated"}
+          </span>
+        </div>
         <Select value={cfg.model} onValueChange={(v) => onChange({ model: v as AgentConfig["model"] })}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -66,11 +79,14 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
               <SelectItem key={m.id} value={m.id}>
                 <span className="font-mono text-xs text-muted-foreground mr-2">{m.provider}</span>
                 {m.label}
+                {m.modelType === "native_reasoning" && (
+                  <span className="ml-2 font-mono text-[9px] uppercase text-[color:var(--violet,#a78bfa)]">·thinking</span>
+                )}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <div className="mt-1 grid grid-cols-3 gap-2 text-[10px]">
+        <div className="mt-1 grid grid-cols-4 gap-2 text-[10px]">
           <div className="rounded border border-border bg-muted/30 px-2 py-1">
             <div className="font-mono uppercase tracking-wider text-muted-foreground">In</div>
             <div className="text-numeric text-foreground">${model.input.toFixed(2)}/1M</div>
@@ -83,6 +99,12 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
             <div className="font-mono uppercase tracking-wider text-muted-foreground">Cache</div>
             <div className="text-numeric text-foreground">
               {model.cachedInput !== undefined ? `$${model.cachedInput.toFixed(2)}/1M` : "—"}
+            </div>
+          </div>
+          <div className="rounded border border-border bg-muted/30 px-2 py-1">
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">Think</div>
+            <div className="text-numeric text-foreground">
+              {model.thinkingTokenPrice !== undefined ? `$${model.thinkingTokenPrice.toFixed(2)}/1M` : "—"}
             </div>
           </div>
         </div>
