@@ -255,12 +255,13 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
     let yearSum = 0;
     const tasksPerMonth = cfg.tasksPerDay * cfg.daysPerMonth;
     for (let m = 0; m < 12; m++) {
-      // Volume ramps with months in flight (linear ramp by month index +1)
-      const monthlyVolume = cfg.tasksPerDay * (m + 1) / 12 * (cfg.daysPerMonth / cfg.daysPerMonth);
-      const eff = effectiveCacheHitRate(baseRate, monthlyVolume + cfg.tasksPerDay);
+      // Linear volume ramp: month 1 starts at 30% of steady-state, hits 100% by month 8
+      const rampPct = Math.min(1, 0.3 + 0.7 * (m / 7));
+      const monthlyDailyVolume = cfg.tasksPerDay * rampPct;
+      const eff = effectiveCacheHitRate(baseRate, monthlyDailyVolume);
       const m_ = computePerTask(cfg, eff);
       monthlyPerTask.push(m_.perTask);
-      yearSum += m_.perTask * tasksPerMonth;
+      yearSum += m_.perTask * tasksPerMonth * rampPct;
     }
     perYear = yearSum;
   } else {
