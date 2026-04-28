@@ -98,9 +98,9 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
 
       {nodeKey === "context" && (
         <div className="space-y-5">
-          <NumField label="System prompt" value={cfg.systemPromptTokens} onChange={v => onChange({ systemPromptTokens: v })} min={0} max={8000} step={50} suffix="tokens" />
-          <NumField label="User input"    value={cfg.userInputTokens}    onChange={v => onChange({ userInputTokens: v })}    min={0} max={8000} step={50} suffix="tokens" />
-          <NumField label="Output budget" value={cfg.outputTokens}       onChange={v => onChange({ outputTokens: v })}       min={0} max={8000} step={50} suffix="tokens" />
+          <NumField label="System prompt" value={cfg.systemPromptTokens} onChange={v => onChange({ systemPromptTokens: v })} min={0} step={50} suffix="tokens" />
+          <NumField label="User input"    value={cfg.userInputTokens}    onChange={v => onChange({ userInputTokens: v })}    min={0} step={50} suffix="tokens" />
+          <NumField label="Output budget" value={cfg.outputTokens}       onChange={v => onChange({ outputTokens: v })}       min={0} step={50} suffix="tokens" />
         </div>
       )}
 
