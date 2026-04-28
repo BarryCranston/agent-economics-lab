@@ -1,0 +1,79 @@
+import { describe, it, expect } from "vitest";
+import { computeCostBreakdown, DEFAULT_AGENT, type AgentConfig } from "./agent-types";
+
+// Base orchestrated config with tool effects isolated:
+// - no RAG, no memory, no caching, no reflection loops, single reasoning step
+// - so the only thing changing across runs is toolCallsPerTask
+const baseCfg: AgentConfig = {
+  ...DEFAULT_AGENT,
+  model: "gpt-5.5",
+  reasoningSteps: 1,
+  reflectionLoops: 0,
+  reflectionMode: "end_only",
+  accumulatingContext: false,
+  ragEnabled: false,
+  memoryEnabled: false,
+  cacheHitRate: 0,
+  volumeCachingEnabled: false,
+  toolUsePattern: "sequential",
+  avgToolResponseTokens: 400,
+};
+
+function runWithTools(toolCallsPerTask: number) {
+  return computeCostBreakdown({ ...baseCfg, toolCallsPerTask });
+}
+
+describe("orchestrated sequential — tool call cost scaling", () => {
+  it("totalCalls grows by 1 per tool call (sequential)", () => {
+    // 1 reasoning call + N tool calls
+    expect(runWithTools(1).totalCalls).toBe(2);
+    expect(runWithTools(2).totalCalls).toBe(3);
+    expect(runWithTools(3).totalCalls).toBe(4);
+    expect(runWithTools(4).totalCalls).toBe(5);
+    expect(runWithTools(5).totalCalls).toBe(6);
+  });
+
+  it("perTask cost is strictly monotonically increasing from 1 → 5 tool calls", () => {
+    const costs = [1, 2, 3, 4, 5].map((n) => runWithTools(n).perTask);
+    for (let i = 1; i < costs.length; i++) {
+      expect(costs[i]).toBeGreaterThan(costs[i - 1]);
+    }
+  });
+
+  it("each additional tool call adds meaningful cost (>5% over previous)", () => {
+    const costs = [1, 2, 3, 4, 5].map((n) => runWithTools(n).perTask);
+    for (let i = 1; i < costs.length; i++) {
+      const pctIncrease = (costs[i] - costs[i - 1]) / costs[i - 1];
+      expect(pctIncrease).toBeGreaterThan(0.05);
+    }
+  });
+
+  it("output tokens scale linearly with tool calls (one output per call)", () => {
+    const t1 = runWithTools(1);
+    const t5 = runWithTools(5);
+    // totalCalls: 2 vs 6 → output tokens ratio = 3
+    expect(t5.llmOutputTokens / t1.llmOutputTokens).toBeCloseTo(6 / 2, 5);
+  });
+
+  it("input tokens grow super-linearly (more calls × more tool context per call)", () => {
+    const t1 = runWithTools(1);
+    const t5 = runWithTools(5);
+    // 5 tools: 6 calls, each carrying avg (5-1)/2 = 2 prior tool responses
+    // 1 tool: 2 calls, each carrying avg (1-1)/2 = 0 prior tool responses
+    expect(t5.llmInputTokens).toBeGreaterThan(t1.llmInputTokens * 3);
+  });
+
+  it("zero tool calls → no extra calls beyond reasoning", () => {
+    const t0 = runWithTools(0);
+    expect(t0.totalCalls).toBe(1);
+    expect(t0.toolInclusionFactor).toBe(0);
+  });
+
+  it("sequential costs more than parallel for the same tool count (>1 tools)", () => {
+    const seq = computeCostBreakdown({ ...baseCfg, toolCallsPerTask: 3, toolUsePattern: "sequential" });
+    const par = computeCostBreakdown({ ...baseCfg, toolCallsPerTask: 3, toolUsePattern: "parallel" });
+    expect(seq.perTask).toBeGreaterThan(par.perTask);
+    // Parallel batches tools into 1 extra call, sequential adds 3
+    expect(seq.totalCalls).toBeGreaterThan(par.totalCalls);
+  });
+});
