@@ -8,31 +8,78 @@ export type ModelId =
   | "claude-sonnet-4-6"
   | "claude-haiku-4-5"
   | "gemini-2.5-pro"
-  | "gemini-2.5-flash";
+  | "gemini-2.5-flash"
+  // Native reasoning models
+  | "o3"
+  | "o4-mini"
+  | "claude-opus-4-6-thinking"
+  | "gemini-2.5-flash-thinking";
+
+export type ModelType = "orchestrated" | "native_reasoning";
+
+export interface ReasoningEffortBudgets {
+  low: number;
+  medium: number;
+  high: number;
+}
 
 export interface ModelPricing {
   id: ModelId;
   label: string;
   provider: "OpenAI" | "Anthropic" | "Google";
+  modelType: ModelType;
   /** USD per 1M tokens */
   input: number;
   output: number;
   cachedInput?: number;
+  /** Native reasoning only — USD per 1M thinking tokens */
+  thinkingTokenPrice?: number;
+  /** Native reasoning only — token budgets per effort level */
+  reasoningEffortBudgets?: ReasoningEffortBudgets;
 }
 
 // Pricing reference: April 2026 published rates (USD per 1M tokens)
 export const MODELS: ModelPricing[] = [
-  { id: "gpt-5.5-pro",     label: "GPT-5.5 Pro",       provider: "OpenAI",    input: 30.00, output: 180.00, cachedInput: 3.00 },
-  { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    input: 5.00,  output: 30.00,  cachedInput: 0.50 },
-  { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    input: 1.50,  output: 8.00,   cachedInput: 0.15 },
-  { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    input: 0.10,  output: 0.40,   cachedInput: 0.025 },
-  { id: "gpt-realtime-1.5",    label: "GPT Realtime 1.5 (audio)",      provider: "OpenAI", input: 32.00, output: 64.00,  cachedInput: 0.40 },
-  { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", input: 15.00, output: 75.00,  cachedInput: 1.50 },
-  { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
-  { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
-  { id: "gemini-2.5-pro",  label: "Gemini 2.5 Pro",    provider: "Google",    input: 1.25,  output: 10.00,  cachedInput: 0.31 },
-  { id: "gemini-2.5-flash",label: "Gemini 2.5 Flash",  provider: "Google",    input: 0.075, output: 0.30,   cachedInput: 0.019 },
+  // ─── Orchestrated ────────────────────────────────────────────────────────
+  { id: "gpt-5.5-pro",     label: "GPT-5.5 Pro",       provider: "OpenAI",    modelType: "orchestrated", input: 30.00, output: 180.00, cachedInput: 3.00 },
+  { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    modelType: "orchestrated", input: 5.00,  output: 30.00,  cachedInput: 0.50 },
+  { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    modelType: "orchestrated", input: 1.50,  output: 8.00,   cachedInput: 0.15 },
+  { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    modelType: "orchestrated", input: 0.10,  output: 0.40,   cachedInput: 0.025 },
+  { id: "gpt-realtime-1.5",label: "GPT Realtime 1.5 (audio)", provider: "OpenAI", modelType: "orchestrated", input: 32.00, output: 64.00, cachedInput: 0.40 },
+  { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", modelType: "orchestrated", input: 15.00, output: 75.00,  cachedInput: 1.50 },
+  { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", modelType: "orchestrated", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
+  { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", modelType: "orchestrated", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
+  { id: "gemini-2.5-pro",  label: "Gemini 2.5 Pro",    provider: "Google",    modelType: "orchestrated", input: 1.25,  output: 10.00,  cachedInput: 0.31 },
+  { id: "gemini-2.5-flash",label: "Gemini 2.5 Flash",  provider: "Google",    modelType: "orchestrated", input: 0.075, output: 0.30,   cachedInput: 0.019 },
+
+  // ─── Native reasoning ────────────────────────────────────────────────────
+  {
+    id: "o3", label: "o3", provider: "OpenAI", modelType: "native_reasoning",
+    input: 10.00, output: 40.00, cachedInput: 2.50, thinkingTokenPrice: 10.00,
+    reasoningEffortBudgets: { low: 2000, medium: 10000, high: 25000 },
+  },
+  {
+    id: "o4-mini", label: "o4 mini", provider: "OpenAI", modelType: "native_reasoning",
+    input: 1.10, output: 4.40, cachedInput: 0.275, thinkingTokenPrice: 1.10,
+    reasoningEffortBudgets: { low: 1500, medium: 8000, high: 20000 },
+  },
+  {
+    id: "claude-opus-4-6-thinking", label: "Claude Opus 4.6 (extended thinking)",
+    provider: "Anthropic", modelType: "native_reasoning",
+    input: 15.00, output: 75.00, cachedInput: 1.50, thinkingTokenPrice: 15.00,
+    reasoningEffortBudgets: { low: 2000, medium: 8000, high: 20000 },
+  },
+  {
+    id: "gemini-2.5-flash-thinking", label: "Gemini 2.5 Flash Thinking",
+    provider: "Google", modelType: "native_reasoning",
+    input: 0.075, output: 0.30, cachedInput: 0.019, thinkingTokenPrice: 3.50,
+    reasoningEffortBudgets: { low: 1000, medium: 5000, high: 15000 },
+  },
 ];
+
+export type ReflectionMode = "per_step" | "end_only" | "parallel";
+export type ToolUsePattern = "sequential" | "parallel";
+export type ReasoningEffort = "low" | "medium" | "high";
 
 export interface AgentConfig {
   name: string;
@@ -43,9 +90,9 @@ export interface AgentConfig {
   userInputTokens: number;        // input
   outputTokens: number;           // output per LLM call
 
-  // Multi-step reasoning
-  reasoningSteps: number;         // # LLM calls per task
-  reflectionLoops: number;        // extra refinement passes
+  // Multi-step reasoning (orchestrated only)
+  reasoningSteps: number;
+  reflectionLoops: number;
 
   // Tools
   toolCallsPerTask: number;
@@ -55,31 +102,32 @@ export interface AgentConfig {
   ragEnabled: boolean;
   ragChunks: number;
   ragChunkTokens: number;
-  embeddingTokensPerTask: number; // input embeddings
-  embeddingPricePerM: number;     // USD per 1M
+  embeddingTokensPerTask: number;
+  embeddingPricePerM: number;
 
   // Memory
   memoryEnabled: boolean;
   memoryContextTokens: number;
 
-  // Caching (cross-task warm cache probability for the cold first call)
-  cacheHitRate: number;           // 0..1
+  // Caching
+  cacheHitRate: number;           // 0..1, cross-task only
 
-  // Reasoning architecture
+  // Reasoning architecture (orchestrated)
   reflectionMode?: ReflectionMode;     // default 'end_only'
-  accumulatingContext?: boolean;       // stateful reasoning trace, default true
+  accumulatingContext?: boolean;       // default true
   toolUsePattern?: ToolUsePattern;     // default 'sequential'
 
-  // Optional volume-driven cache warming (only affects per-year/per-month aggregates)
+  // Native reasoning controls
+  reasoningEffort?: ReasoningEffort;   // default 'medium'
+  thinkingTokenOverride?: number | null; // null/undefined = use effort budget
+
+  // Optional volume-driven cache warming
   volumeCachingEnabled?: boolean;      // default false
 
   // Volume
   tasksPerDay: number;
   daysPerMonth: number;
 }
-
-export type ReflectionMode = "per_step" | "end_only" | "parallel";
-export type ToolUsePattern = "sequential" | "parallel";
 
 export const DEFAULT_AGENT: AgentConfig = {
   name: "Support Agent",
@@ -102,6 +150,8 @@ export const DEFAULT_AGENT: AgentConfig = {
   reflectionMode: "end_only",
   accumulatingContext: true,
   toolUsePattern: "sequential",
+  reasoningEffort: "medium",
+  thinkingTokenOverride: null,
   volumeCachingEnabled: false,
   tasksPerDay: 1200,
   daysPerMonth: 30,
@@ -109,32 +159,41 @@ export const DEFAULT_AGENT: AgentConfig = {
 
 export interface CostBreakdown {
   // Token totals
-  llmInputTokens: number;          // total input tokens billed (fresh + cached)
+  llmInputTokens: number;
   llmOutputTokens: number;
-  cachedInputTokens: number;       // intra + cross-task
+  cachedInputTokens: number;
   freshInputTokens: number;
   intraCachedTokens: number;
   crossTaskCachedTokens: number;
+  thinkingTokens: number;          // 0 for orchestrated
+  totalTokensPerTask: number;
   embeddingTokens: number;
 
   // Cost components
   llmInputCost: number;
   llmOutputCost: number;
   cachedInputCost: number;
+  thinkingCost: number;            // 0 for orchestrated
   embeddingCost: number;
 
   // Aggregates
   perTask: number;
   perDay: number;
   perMonth: number;
-  perYear: number;                 // honors volume-caching curve when enabled
+  perYear: number;
 
-  // Intermediates (debug/results)
+  // Metadata
+  modelType: ModelType;
+  modelId: ModelId;
+  reflectionMode?: ReflectionMode;     // orchestrated only
+  reasoningEffort?: ReasoningEffort;   // native reasoning only
+
+  // Intermediates
   totalCalls: number;
-  inputPerCall: number;            // average per-call input (post accumulation)
+  inputPerCall: number;
   toolInclusionFactor: number;
-  effectiveCacheRate: number;      // rate actually applied to call 1
-  monthlyPerTask?: number[];       // length 12 when volumeCachingEnabled, else undefined
+  effectiveCacheRate: number;
+  monthlyPerTask?: number[];
 
   components: { label: string; cost: number; color: string }[];
 }
@@ -144,13 +203,10 @@ function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): 
   const s = Math.max(1, steps);
   const l = Math.max(0, loops);
   switch (mode) {
-    case "per_step":
-      return s * (1 + l);
-    case "parallel":
-      return s + Math.min(1, l);
+    case "per_step":  return s * (1 + l);
+    case "parallel":  return s + Math.min(1, l);
     case "end_only":
-    default:
-      return s + l;
+    default:          return s + l;
   }
 }
 
@@ -158,7 +214,6 @@ function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): 
 function computeToolInclusionFactor(toolCalls: number, pattern: ToolUsePattern): number {
   if (toolCalls <= 0) return 0;
   if (pattern === "parallel") return 0.6;
-  // sequential: average inclusion as responses accumulate per tool
   return toolCalls > 1 ? (toolCalls - 1) / (2 * toolCalls) : 0;
 }
 
@@ -168,27 +223,29 @@ export function effectiveCacheHitRate(baseRate: number, tasksPerDay: number): nu
   const base = Math.min(Math.max(baseRate, 0), 1);
   if (tasksPerDay <= 0) return base;
   const warming = 1 - Math.exp(-tasksPerDay / 200);
-  return base + (Math.max(maxRate - base, 0)) * warming;
+  return base + Math.max(maxRate - base, 0) * warming;
 }
 
-// ─── Core per-task cost at a specific effective cache rate ──────────────────
+// ─── Per-task cost interfaces ───────────────────────────────────────────────
 interface PerTaskBreakdown {
   perTask: number;
   llmInputCost: number;
   cachedInputCost: number;
   llmOutputCost: number;
+  thinkingCost: number;
   llmInputTokens: number;
   llmOutputTokens: number;
   intraCachedTokens: number;
   crossTaskCachedTokens: number;
   freshInputTokens: number;
+  thinkingTokens: number;
   inputPerCall: number;
   totalCalls: number;
   toolInclusionFactor: number;
 }
 
-function computePerTask(cfg: AgentConfig, effectiveRate: number): PerTaskBreakdown {
-  const model = MODELS.find(m => m.id === cfg.model)!;
+// ─── Path A: orchestrated ───────────────────────────────────────────────────
+function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effectiveRate: number): PerTaskBreakdown {
   const cachedPrice = model.cachedInput ?? model.input;
 
   const reflectionMode: ReflectionMode = cfg.reflectionMode ?? "end_only";
@@ -202,21 +259,20 @@ function computePerTask(cfg: AgentConfig, effectiveRate: number): PerTaskBreakdo
   const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
 
   const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
-  const toolContextAdjusted = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
+  const toolContext = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
 
-  // Accumulating reasoning trace: avg extra context = output × (N-1)/2
   const avgAccumulated = accumulating && totalCalls > 1
     ? cfg.outputTokens * (totalCalls - 1) / 2
     : 0;
 
-  const inputPerCall = baseContext + toolContextAdjusted + avgAccumulated;
+  const inputPerCall = baseContext + toolContext + avgAccumulated;
   const llmInputTokens = inputPerCall * totalCalls;
   const llmOutputTokens = cfg.outputTokens * totalCalls;
 
-  // Intra-task caching: system prompt is identical on calls 2..N → always cached
+  // Intra-task caching: system prompt cached on calls 2..N
   const intraCachedTokens = cfg.systemPromptTokens * Math.max(0, totalCalls - 1);
 
-  // Cross-task caching: only call 1 may be cold; user-config rate applies to its full input
+  // Cross-task caching: rate applies to call 1's full input
   const rate = Math.min(Math.max(effectiveRate, 0), 1);
   const crossTaskCachedTokens = inputPerCall * rate;
 
@@ -229,11 +285,64 @@ function computePerTask(cfg: AgentConfig, effectiveRate: number): PerTaskBreakdo
   const perTask = llmInputCost + cachedInputCost + llmOutputCost;
 
   return {
-    perTask, llmInputCost, cachedInputCost, llmOutputCost,
+    perTask, llmInputCost, cachedInputCost, llmOutputCost, thinkingCost: 0,
     llmInputTokens, llmOutputTokens,
     intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
+    thinkingTokens: 0,
     inputPerCall, totalCalls, toolInclusionFactor,
   };
+}
+
+// ─── Path B: native reasoning ───────────────────────────────────────────────
+function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, effectiveRate: number): PerTaskBreakdown {
+  const cachedPrice = model.cachedInput ?? model.input;
+  const thinkingPrice = model.thinkingTokenPrice ?? model.output;
+  const budgets = model.reasoningEffortBudgets ?? { low: 2000, medium: 8000, high: 20000 };
+
+  const effort: ReasoningEffort = cfg.reasoningEffort ?? "medium";
+  const thinkingTokens = cfg.thinkingTokenOverride != null && cfg.thinkingTokenOverride > 0
+    ? cfg.thinkingTokenOverride
+    : budgets[effort];
+
+  const totalCalls = 1;
+
+  const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
+  const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
+  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
+
+  // Sequential/parallel distinction not meaningful; brief specifies 0.6
+  const toolInclusionFactor = cfg.toolCallsPerTask > 0 ? 0.6 : 0;
+  const toolContext = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
+
+  const inputPerCall = baseContext + toolContext;
+  const llmInputTokens = inputPerCall;
+  const llmOutputTokens = cfg.outputTokens;
+
+  // No intra-task cache (single call). Cross-task only.
+  const rate = Math.min(Math.max(effectiveRate, 0), 1);
+  const crossTaskCachedTokens = inputPerCall * rate;
+  const intraCachedTokens = 0;
+  const freshInputTokens = Math.max(0, llmInputTokens - crossTaskCachedTokens);
+
+  const llmInputCost = (freshInputTokens / 1_000_000) * model.input;
+  const cachedInputCost = (crossTaskCachedTokens / 1_000_000) * cachedPrice;
+  const llmOutputCost = (llmOutputTokens / 1_000_000) * model.output;
+  const thinkingCost = (thinkingTokens / 1_000_000) * thinkingPrice;
+  const perTask = llmInputCost + cachedInputCost + llmOutputCost + thinkingCost;
+
+  return {
+    perTask, llmInputCost, cachedInputCost, llmOutputCost, thinkingCost,
+    llmInputTokens, llmOutputTokens,
+    intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
+    thinkingTokens,
+    inputPerCall, totalCalls, toolInclusionFactor,
+  };
+}
+
+function computePerTask(cfg: AgentConfig, model: ModelPricing, effectiveRate: number): PerTaskBreakdown {
+  return model.modelType === "native_reasoning"
+    ? computePerTaskNativeReasoning(cfg, model, effectiveRate)
+    : computePerTaskOrchestrated(cfg, model, effectiveRate);
 }
 
 export function computeCost(cfg: AgentConfig): CostBreakdown {
@@ -241,11 +350,11 @@ export function computeCost(cfg: AgentConfig): CostBreakdown {
 }
 
 export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
-  const baseRate = Math.min(Math.max(cfg.cacheHitRate, 0), 1);
+  const model = MODELS.find(m => m.id === cfg.model);
+  if (!model) throw new Error(`Unknown model: ${cfg.model}`);
 
-  // Use the configured (cold) rate for the headline per-task figure; volume curve only
-  // smooths the per-year aggregate so the per-task editor stays predictable.
-  const headline = computePerTask(cfg, baseRate);
+  const baseRate = Math.min(Math.max(cfg.cacheHitRate, 0), 1);
+  const headline = computePerTask(cfg, model, baseRate);
 
   let perYear: number;
   let monthlyPerTask: number[] | undefined;
@@ -255,11 +364,10 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
     let yearSum = 0;
     const tasksPerMonth = cfg.tasksPerDay * cfg.daysPerMonth;
     for (let m = 0; m < 12; m++) {
-      // Linear volume ramp: month 1 starts at 30% of steady-state, hits 100% by month 8
       const rampPct = Math.min(1, 0.3 + 0.7 * (m / 7));
       const monthlyDailyVolume = cfg.tasksPerDay * rampPct;
       const eff = effectiveCacheHitRate(baseRate, monthlyDailyVolume);
-      const m_ = computePerTask(cfg, eff);
+      const m_ = computePerTask(cfg, model, eff);
       monthlyPerTask.push(m_.perTask);
       yearSum += m_.perTask * tasksPerMonth * rampPct;
     }
@@ -271,11 +379,14 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
   const perDay = headline.perTask * cfg.tasksPerDay;
   const perMonth = perDay * cfg.daysPerMonth;
 
-  const components = [
+  const components: { label: string; cost: number; color: string }[] = [
     { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
     { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
     { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
   ];
+  if (model.modelType === "native_reasoning") {
+    components.push({ label: "Thinking", cost: headline.thinkingCost, color: "var(--violet, #a78bfa)" });
+  }
 
   return {
     llmInputTokens: headline.llmInputTokens,
@@ -284,21 +395,57 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
     freshInputTokens: headline.freshInputTokens,
     intraCachedTokens: headline.intraCachedTokens,
     crossTaskCachedTokens: headline.crossTaskCachedTokens,
+    thinkingTokens: headline.thinkingTokens,
+    totalTokensPerTask: headline.llmInputTokens + headline.llmOutputTokens + headline.thinkingTokens,
     embeddingTokens: 0,
     llmInputCost: headline.llmInputCost,
     llmOutputCost: headline.llmOutputCost,
     cachedInputCost: headline.cachedInputCost,
+    thinkingCost: headline.thinkingCost,
     embeddingCost: 0,
     perTask: headline.perTask,
     perDay,
     perMonth,
     perYear,
+    modelType: model.modelType,
+    modelId: model.id,
+    reflectionMode: model.modelType === "orchestrated" ? (cfg.reflectionMode ?? "end_only") : undefined,
+    reasoningEffort: model.modelType === "native_reasoning" ? (cfg.reasoningEffort ?? "medium") : undefined,
     totalCalls: headline.totalCalls,
     inputPerCall: headline.inputPerCall,
     toolInclusionFactor: headline.toolInclusionFactor,
     effectiveCacheRate: baseRate,
     monthlyPerTask,
     components,
+  };
+}
+
+// ─── Cross-model comparison helper ──────────────────────────────────────────
+/**
+ * Compute the same agent's per-task cost on a comparison model of the
+ * opposite class (orchestrated ↔ native_reasoning). Returns null if no
+ * sensible counterpart exists.
+ */
+export function computeAlternateClassCost(cfg: AgentConfig): {
+  modelId: ModelId; modelLabel: string; modelType: ModelType; perTask: number;
+} | null {
+  const current = MODELS.find(m => m.id === cfg.model);
+  if (!current) return null;
+  const targetType: ModelType = current.modelType === "orchestrated" ? "native_reasoning" : "orchestrated";
+
+  // Pick a sensible default counterpart per provider; fall back to the cheapest of that class
+  const sameProvider = MODELS.filter(m => m.modelType === targetType && m.provider === current.provider);
+  const candidate = sameProvider[0] ?? MODELS.filter(m => m.modelType === targetType)
+    .sort((a, b) => a.input - b.input)[0];
+  if (!candidate) return null;
+
+  const altCfg: AgentConfig = { ...cfg, model: candidate.id };
+  const breakdown = computeCostBreakdown(altCfg);
+  return {
+    modelId: candidate.id,
+    modelLabel: candidate.label,
+    modelType: candidate.modelType,
+    perTask: breakdown.perTask,
   };
 }
 
