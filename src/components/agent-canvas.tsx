@@ -1,0 +1,188 @@
+import { useMemo } from "react";
+import {
+  Brain, Cpu, Wrench, Database, BookOpen, Repeat, Zap, Activity,
+  type LucideIcon,
+} from "lucide-react";
+import { type AgentConfig, type CostBreakdown, MODELS, fmtTokens } from "@/lib/agent-types";
+import { cn } from "@/lib/utils";
+
+export type NodeKey =
+  | "model" | "context" | "tools" | "rag" | "memory"
+  | "reflection" | "cache" | "volume";
+
+interface NodeDef {
+  key: NodeKey;
+  label: string;
+  icon: LucideIcon;
+  accent: string; // css var
+  summary: (cfg: AgentConfig, cost: CostBreakdown) => string;
+  hint: (cfg: AgentConfig) => string;
+}
+
+const NODES: NodeDef[] = [
+  {
+    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)",
+    summary: (cfg) => MODELS.find(m => m.id === cfg.model)?.label ?? "—",
+    hint: (cfg) => {
+      const m = MODELS.find(x => x.id === cfg.model)!;
+      return `${m.provider} · $${m.input}/$${m.output} per 1M`;
+    },
+  },
+  {
+    key: "context", label: "Context", icon: BookOpen, accent: "var(--cyan)",
+    summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens + cfg.userInputTokens)} in / ${fmtTokens(cfg.outputTokens)} out`,
+    hint: () => "System + user input · output budget",
+  },
+  {
+    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)",
+    summary: (cfg) => `${cfg.toolCallsPerTask}× · ${fmtTokens(cfg.avgToolResponseTokens)} avg`,
+    hint: () => "Function calls per task",
+  },
+  {
+    key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)",
+    summary: (cfg) => cfg.ragEnabled ? `${cfg.ragChunks} chunks · ${fmtTokens(cfg.ragChunkTokens)}` : "off",
+    hint: () => "Retrieved context + embeddings",
+  },
+  {
+    key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)",
+    summary: (cfg) => cfg.memoryEnabled ? `${fmtTokens(cfg.memoryContextTokens)} ctx` : "off",
+    hint: () => "Persistent agent state",
+  },
+  {
+    key: "reflection", label: "Reflection", icon: Repeat, accent: "var(--amber)",
+    summary: (cfg) => `${cfg.reasoningSteps} steps · ${cfg.reflectionLoops} loops`,
+    hint: () => "Multi-step reasoning passes",
+  },
+  {
+    key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)",
+    summary: (cfg) => `${Math.round(cfg.cacheHitRate * 100)}% hit rate`,
+    hint: () => "Prompt cache savings",
+  },
+  {
+    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)",
+    summary: (cfg) => `${cfg.tasksPerDay.toLocaleString()}/day`,
+    hint: (cfg) => `${(cfg.tasksPerDay * cfg.daysPerMonth).toLocaleString()} per month`,
+  },
+];
+
+interface Props {
+  cfg: AgentConfig;
+  cost: CostBreakdown;
+  active: NodeKey | null;
+  onSelect: (k: NodeKey) => void;
+}
+
+export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
+  // Layout: 8 nodes in a circle around the agent
+  const positions = useMemo(() => {
+    return NODES.map((_, i) => {
+      const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
+      // Percentages relative to canvas
+      const r = 38; // radius %
+      return {
+        left: `${50 + r * Math.cos(angle)}%`,
+        top: `${50 + r * Math.sin(angle) * 0.78}%`, // squish vertically
+        angle,
+      };
+    });
+  }, []);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden grid-bg">
+      {/* Connector lines */}
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <defs>
+          <linearGradient id="line-grad" x1="0" x2="1">
+            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.7" />
+            <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.15" />
+          </linearGradient>
+        </defs>
+        {positions.map((p, i) => (
+          <line
+            key={i}
+            x1="50%" y1="50%"
+            x2={p.left} y2={p.top}
+            stroke="url(#line-grad)"
+            strokeWidth={active === NODES[i].key ? 1.6 : 1}
+            strokeDasharray="3 6"
+            className={active === NODES[i].key ? "animate-dash" : ""}
+            opacity={active && active !== NODES[i].key ? 0.25 : 0.85}
+          />
+        ))}
+      </svg>
+
+      {/* Pulsing rings under agent */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        <div className="absolute -inset-24 rounded-full border border-primary/20 animate-pulse-ring" />
+        <div className="absolute -inset-40 rounded-full border border-primary/10 animate-pulse-ring [animation-delay:600ms]" />
+        <div className="absolute -inset-60 rounded-full border border-primary/5 animate-pulse-ring [animation-delay:1200ms]" />
+      </div>
+
+      {/* Agent core */}
+      <button
+        onClick={() => onSelect("context")}
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 group"
+      >
+        <div className="agent-glow flex h-40 w-40 flex-col items-center justify-center rounded-full bg-card text-center transition-transform group-hover:scale-105">
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">Agent</div>
+          <div className="mt-1 px-3 text-base font-semibold leading-tight text-foreground">
+            {cfg.name}
+          </div>
+          <div className="mt-2 text-numeric text-xs text-muted-foreground">
+            {fmtTokens(cost.llmInputTokens + cost.llmOutputTokens)} tok/task
+          </div>
+        </div>
+      </button>
+
+      {/* Capability nodes */}
+      {NODES.map((node, i) => {
+        const Icon = node.icon;
+        const isActive = active === node.key;
+        const dim = active && !isActive;
+        return (
+          <button
+            key={node.key}
+            onClick={() => onSelect(node.key)}
+            style={{ left: positions[i].left, top: positions[i].top }}
+            className={cn(
+              "absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300",
+              dim && "opacity-50",
+            )}
+          >
+            <div
+              className={cn(
+                "node-shadow group flex w-44 flex-col gap-1.5 rounded-xl border bg-card p-3 text-left",
+                "transition-all hover:-translate-y-0.5 hover:border-primary/60",
+                isActive && "border-primary ring-2 ring-primary/40",
+                !isActive && "border-[color:var(--node-border)]",
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <div
+                  className="flex h-7 w-7 items-center justify-center rounded-md"
+                  style={{ backgroundColor: `color-mix(in oklab, ${node.accent} 18%, transparent)`, color: node.accent }}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </div>
+                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">
+                  0{i + 1}
+                </span>
+              </div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                {node.label}
+              </div>
+              <div className="text-numeric text-sm font-semibold text-foreground truncate">
+                {node.summary(cfg, cost)}
+              </div>
+              <div className="text-[10px] text-muted-foreground/80 truncate">
+                {node.hint(cfg)}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export { NODES };

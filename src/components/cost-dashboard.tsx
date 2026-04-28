@@ -1,0 +1,97 @@
+import { type AgentConfig, type CostBreakdown, fmtUSD, fmtTokens } from "@/lib/agent-types";
+
+interface Props {
+  cfg: AgentConfig;
+  cost: CostBreakdown;
+}
+
+function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card/60 p-4">
+      <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">{label}</div>
+      <div
+        className="mt-1.5 text-numeric text-2xl font-semibold"
+        style={{ color: accent ?? "var(--foreground)" }}
+      >
+        {value}
+      </div>
+      {sub && <div className="mt-1 text-[11px] text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+export function CostDashboard({ cfg, cost }: Props) {
+  const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent">Economics</div>
+        <h3 className="text-lg font-semibold mt-0.5">Cost Projection</h3>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3">
+        <Stat
+          label="Per task"
+          value={fmtUSD(cost.perTask)}
+          sub={`${fmtTokens(cost.llmInputTokens + cost.llmOutputTokens)} tokens`}
+          accent="var(--cyan)"
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Per day"   value={fmtUSD(cost.perDay)}   sub={`${cfg.tasksPerDay.toLocaleString()} tasks`} />
+          <Stat label="Per month" value={fmtUSD(cost.perMonth)} sub={`${cfg.daysPerMonth} days`} accent="var(--amber)" />
+        </div>
+        <Stat
+          label="Per year"
+          value={fmtUSD(cost.perMonth * 12)}
+          sub="extrapolated from monthly"
+        />
+      </div>
+
+      {/* Stacked bar */}
+      <div className="space-y-3">
+        <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
+          Cost composition · per task
+        </div>
+        <div className="flex h-3 w-full overflow-hidden rounded-full border border-border bg-muted/40">
+          {cost.components.map(c => (
+            <div
+              key={c.label}
+              style={{ width: `${(c.cost / total) * 100}%`, backgroundColor: c.color }}
+              title={`${c.label}: ${fmtUSD(c.cost)}`}
+            />
+          ))}
+        </div>
+        <div className="space-y-2">
+          {cost.components.map(c => (
+            <div key={c.label} className="flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
+                <span className="text-muted-foreground">{c.label}</span>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-numeric text-foreground">{fmtUSD(c.cost)}</span>
+                <span className="text-numeric text-[10px] text-muted-foreground w-10 text-right">
+                  {((c.cost / total) * 100).toFixed(1)}%
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Token flow */}
+      <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
+        <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
+          Token flow · per task
+        </div>
+        <div className="space-y-1.5 text-xs">
+          <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.llmInputTokens - cost.cachedInputTokens)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Embeddings</span><span className="text-numeric text-[color:var(--magenta)]">{fmtTokens(cost.embeddingTokens)}</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
