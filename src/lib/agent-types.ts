@@ -143,6 +143,8 @@ export const DEFAULT_AGENT: AgentConfig = {
   reflectionLoops: 1,
   toolCallsPerTask: 3,
   avgToolResponseTokens: 400,
+  toolSchemaTokens: 600,        // ~4 tools × ~150 tokens of JSON schema
+  toolCallRequestTokens: 50,    // function name + small JSON args block
   ragEnabled: true,
   ragChunks: 5,
   ragChunkTokens: 350,
