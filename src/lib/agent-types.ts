@@ -450,6 +450,12 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
     intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
     thinkingTokens,
     inputPerCall, totalCalls, toolInclusionFactor,
+    // Native reasoning models in this template are text-only.
+    audioInputTokens: 0, audioOutputTokens: 0,
+    textInputTokens: llmInputTokens, textOutputTokens: llmOutputTokens,
+    audioInputCost: 0, audioOutputCost: 0,
+    textInputCost: llmInputCost + cachedInputCost,
+    textOutputCost: llmOutputCost,
   };
 }
 
