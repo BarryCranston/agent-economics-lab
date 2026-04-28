@@ -262,11 +262,6 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const toolUsePattern: ToolUsePattern = cfg.toolUsePattern ?? "sequential";
   const accumulating = cfg.accumulatingContext ?? true;
 
-  const totalCalls = computeTotalCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
-
-  const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
-  const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
-  const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
 
   const reasoningCalls = computeReasoningCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
   const toolCalls = computeToolCalls(cfg.toolCallsPerTask, toolUsePattern);
