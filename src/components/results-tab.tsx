@@ -26,8 +26,26 @@ function Kpi({ label, value, accent, sub }: { label: string; value: string; acce
 }
 
 export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
-  const { updateCase } = useBusinessCase();
+  const { updateCase, updateAgent } = useBusinessCase();
   const r = useMemo(() => computeUseCase(uc, fx), [uc, fx]);
+
+  const volumeCurveOn = uc.agents.some(a => a.enabled && a.volumeCachingEnabled);
+
+  // Aggregate monthly per-task curve (EUR) across enabled agents
+  const monthlyCurve = useMemo(() => {
+    if (!volumeCurveOn) return null;
+    const months: { month: string; perTaskEur: number }[] = [];
+    const enabled = uc.agents.filter(a => a.enabled);
+    for (let m = 0; m < 12; m++) {
+      let totalUsd = 0;
+      for (const a of enabled) {
+        const breakdown = computeCostBreakdown({ ...a, volumeCachingEnabled: true });
+        totalUsd += breakdown.monthlyPerTask?.[m] ?? breakdown.perTask;
+      }
+      months.push({ month: `M${m + 1}`, perTaskEur: totalUsd * fx });
+    }
+    return months;
+  }, [uc.agents, fx, volumeCurveOn]);
 
   const horizon = Math.max(uc.amortizationYears + 2, 5);
   const cashflow = useMemo(() => {
