@@ -1,4 +1,4 @@
-import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens } from "@/lib/agent-types";
+import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens, computeAlternateClassCost } from "@/lib/agent-types";
 import { Repeat, Zap, type LucideIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
