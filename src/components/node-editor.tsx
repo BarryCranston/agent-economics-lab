@@ -84,6 +84,31 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         <div className="space-y-5">
           <NumField label="Tool calls per task" value={cfg.toolCallsPerTask} onChange={v => onChange({ toolCallsPerTask: v })} min={0} max={20} />
           <NumField label="Avg tool response"   value={cfg.avgToolResponseTokens} onChange={v => onChange({ avgToolResponseTokens: v })} min={0} max={4000} step={50} suffix="tokens" />
+          <div className="space-y-2">
+            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Tool execution pattern</Label>
+            <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/30 p-1">
+              {([
+                ["sequential", "Sequential"],
+                ["parallel",   "Parallel"],
+              ] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => onChange({ toolUsePattern: val })}
+                  className={`rounded px-2 py-1.5 text-xs font-medium transition ${
+                    (cfg.toolUsePattern ?? "sequential") === val
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Sequential: tool responses accumulate per call (factor (N−1)/2N). Parallel: all tools fire at once (factor 0.6).
+            </p>
+          </div>
         </div>
       )}
 
