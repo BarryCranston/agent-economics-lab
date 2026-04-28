@@ -16,13 +16,16 @@ interface NodeDef {
   label: string;
   icon: LucideIcon;
   accent: string; // css var
+  /** "input" / "output" payloads consume tokens and get a dotted connector to the agent.
+   *  "modifier" nodes change pricing/volume but don't add a token payload. */
+  flow: "input" | "output" | "modifier";
   summary: (cfg: AgentConfig, cost: CostBreakdown) => string;
   hint: (cfg: AgentConfig) => string;
 }
 
 const NODES: NodeDef[] = [
   {
-    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)",
+    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)", flow: "modifier",
     summary: (cfg) => MODELS.find(m => m.id === cfg.model)?.label ?? "—",
     hint: (cfg) => {
       const m = MODELS.find(x => x.id === cfg.model)!;
@@ -30,47 +33,47 @@ const NODES: NodeDef[] = [
     },
   },
   {
-    key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)",
+    key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens)} tokens`,
     hint: () => "Instructions & persona",
   },
   {
-    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)",
+    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.userInputTokens)} tokens`,
     hint: () => "User input per task",
   },
   {
-    key: "output", label: "Output", icon: Send, accent: "var(--amber)",
+    key: "output", label: "Output", icon: Send, accent: "var(--amber)", flow: "output",
     summary: (cfg) => `${fmtTokens(cfg.outputTokens)} tokens`,
     hint: () => "Generated response budget",
   },
   {
-    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)",
+    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)", flow: "input",
     summary: (cfg) => `${cfg.toolCallsPerTask}× · ${fmtTokens(cfg.avgToolResponseTokens)} avg`,
     hint: () => "Function calls per task",
   },
   {
-    key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)",
+    key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)", flow: "input",
     summary: (cfg) => cfg.ragEnabled ? `${cfg.ragChunks} chunks · ${fmtTokens(cfg.ragChunkTokens)}` : "off",
     hint: () => "Retrieved context + embeddings",
   },
   {
-    key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)",
+    key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)", flow: "input",
     summary: (cfg) => cfg.memoryEnabled ? `${fmtTokens(cfg.memoryContextTokens)} ctx` : "off",
     hint: () => "Persistent agent state",
   },
   {
-    key: "reflection", label: "Reflection", icon: Repeat, accent: "var(--amber)",
+    key: "reflection", label: "Reflection", icon: Repeat, accent: "var(--amber)", flow: "modifier",
     summary: (cfg) => `${cfg.reasoningSteps} steps · ${cfg.reflectionLoops} loops`,
     hint: () => "Multi-step reasoning passes",
   },
   {
-    key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)",
+    key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)", flow: "modifier",
     summary: (cfg) => `${Math.round(cfg.cacheHitRate * 100)}% hit rate`,
     hint: () => "Prompt cache savings",
   },
   {
-    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)",
+    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)", flow: "modifier",
     summary: (cfg) => `${cfg.tasksPerDay.toLocaleString()}/day`,
     hint: (cfg) => `${(cfg.tasksPerDay * cfg.daysPerMonth).toLocaleString()} per month`,
   },
