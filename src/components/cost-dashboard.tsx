@@ -9,6 +9,8 @@ interface Props {
   cfg: AgentConfig;
   cost: CostBreakdown;
   onChange: (patch: Partial<AgentConfig>) => void;
+  /** Optional FX rate (USD → EUR). When set, displays EUR equivalents next to USD totals. */
+  fxUsdToEur?: number;
 }
 
 function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
@@ -42,9 +44,10 @@ function ModChip({ icon: Icon, label, value, accent }: { icon: LucideIcon; label
   );
 }
 
-export function CostDashboard({ cfg, cost, onChange }: Props) {
+export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
   const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
   const model = MODELS.find(m => m.id === cfg.model)!;
+  const eur = (usd: number) => fxUsdToEur ? `≈ €${(usd * fxUsdToEur).toFixed(usd * fxUsdToEur < 1 ? 4 : 2)}` : null;
 
   return (
     <div className="space-y-5">
@@ -89,17 +92,17 @@ export function CostDashboard({ cfg, cost, onChange }: Props) {
         <Stat
           label="Per task"
           value={fmtUSD(cost.perTask)}
-          sub={`${fmtTokens(cost.llmInputTokens + cost.llmOutputTokens)} tokens`}
+          sub={eur(cost.perTask) ?? `${fmtTokens(cost.llmInputTokens + cost.llmOutputTokens)} tokens`}
           accent="var(--cyan)"
         />
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Per day"   value={fmtUSD(cost.perDay)}   sub={`${cfg.tasksPerDay.toLocaleString()} tasks`} />
-          <Stat label="Per month" value={fmtUSD(cost.perMonth)} sub={`${cfg.daysPerMonth} days`} accent="var(--amber)" />
+          <Stat label="Per day"   value={fmtUSD(cost.perDay)}   sub={eur(cost.perDay) ?? `${cfg.tasksPerDay.toLocaleString()} tasks`} />
+          <Stat label="Per month" value={fmtUSD(cost.perMonth)} sub={eur(cost.perMonth) ?? `${cfg.daysPerMonth} days`} accent="var(--amber)" />
         </div>
         <Stat
           label="Per year"
           value={fmtUSD(cost.perMonth * 12)}
-          sub="extrapolated from monthly"
+          sub={eur(cost.perMonth * 12) ?? "extrapolated from monthly"}
         />
       </div>
 

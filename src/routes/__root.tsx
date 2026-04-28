@@ -1,4 +1,10 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Toaster } from "@/components/ui/sonner";
+import { AppSidebar } from "@/components/app-sidebar";
+import { BusinessCaseProvider, useBusinessCase } from "@/state/business-case-context";
 
 import appCss from "../styles.css?url";
 
@@ -29,21 +35,15 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Business Case Studio — AI Agent Economics" },
+      { name: "description", content: "Model AI agents end-to-end: baseline cost, token economics, build cost and ROI across multiple use cases." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Business Case Studio" },
+      { property: "og:description", content: "AI agent business case calculator with token economics, build cost and ROI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-    ],
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -52,7 +52,7 @@ export const Route = createRootRoute({
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
@@ -64,6 +64,48 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function FxControl() {
+  const { bc, setFx } = useBusinessCase();
+  return (
+    <div className="flex items-center gap-2">
+      <Label className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground">
+        FX USD→EUR
+      </Label>
+      <Input
+        type="number"
+        step="0.01"
+        min="0"
+        value={bc.fxUsdToEur}
+        onChange={e => setFx(Number(e.target.value) || 0)}
+        className="h-7 w-20 text-numeric text-xs"
+      />
+    </div>
+  );
+}
+
 function RootComponent() {
-  return <Outlet />;
+  return (
+    <BusinessCaseProvider>
+      <SidebarProvider>
+        <div className="flex h-screen w-full bg-background text-foreground">
+          <AppSidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card/60 px-3 backdrop-blur">
+              <div className="flex items-center gap-2">
+                <SidebarTrigger />
+                <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+                  Business Case Studio
+                </span>
+              </div>
+              <FxControl />
+            </header>
+            <main className="min-h-0 flex-1 overflow-hidden">
+              <Outlet />
+            </main>
+          </div>
+        </div>
+        <Toaster />
+      </SidebarProvider>
+    </BusinessCaseProvider>
+  );
 }
