@@ -99,3 +99,48 @@ describe("orchestrated — accumulatingContext is scoped to reasoning calls", ()
     expect(on.llmInputTokens).toBeGreaterThan(off.llmInputTokens);
   });
 });
+
+describe("multi-modal pricing — gpt-realtime-1.5 audio vs text split", () => {
+  // Minimal config: 1 reasoning call, no tools, no RAG, no memory, no cache.
+  // Audio in = userInputTokens (350); Audio out = outputTokens (500);
+  // Text in = systemPromptTokens (800).
+  const cfg: AgentConfig = {
+    ...DEFAULT_AGENT,
+    model: "gpt-realtime-1.5",
+    reasoningSteps: 1, reflectionLoops: 0, reflectionMode: "end_only",
+    accumulatingContext: false,
+    toolCallsPerTask: 0,
+    ragEnabled: false, memoryEnabled: false,
+    cacheHitRate: 0, volumeCachingEnabled: false,
+    systemPromptTokens: 800, userInputTokens: 350, outputTokens: 500,
+  };
+
+  it("splits tokens correctly between audio and text", () => {
+    const c = computeCostBreakdown(cfg);
+    expect(c.isMultiModal).toBe(true);
+    expect(c.audioInputTokens).toBe(350);   // 1 call × 350
+    expect(c.audioOutputTokens).toBe(500);  // 1 call × 500
+    expect(c.textInputTokens).toBe(800);    // system prompt only
+    expect(c.textOutputTokens).toBe(0);     // no tool-call JSON
+  });
+
+  it("applies audio rates ($32/$64) to audio tokens and text rates ($4/$16) to text tokens", () => {
+    const c = computeCostBreakdown(cfg);
+    // Expected: 350 × 32 + 800 × 4 + 500 × 64 all per 1M
+    const expectedAudioIn  = (350 / 1_000_000) * 32;
+    const expectedAudioOut = (500 / 1_000_000) * 64;
+    const expectedTextIn   = (800 / 1_000_000) * 4;
+    expect(c.audioInputCost).toBeCloseTo(expectedAudioIn, 10);
+    expect(c.audioOutputCost).toBeCloseTo(expectedAudioOut, 10);
+    expect(c.textInputCost).toBeCloseTo(expectedTextIn, 10);
+    expect(c.perTask).toBeCloseTo(expectedAudioIn + expectedAudioOut + expectedTextIn, 10);
+  });
+
+  it("tool-call JSON output is billed at text rate, not audio rate", () => {
+    const withTools = computeCostBreakdown({ ...cfg, toolCallsPerTask: 2, toolCallRequestTokens: 50, toolUsePattern: "parallel" });
+    // 2 tools × 50 = 100 text-out tokens
+    expect(withTools.textOutputTokens).toBeGreaterThanOrEqual(100);
+    // Audio out still scales only with outputTokens × calls (not tool-call JSON)
+    expect(withTools.audioOutputTokens).toBe(500 * withTools.totalCalls);
+  });
+});

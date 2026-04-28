@@ -88,11 +88,11 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
         </Select>
         <div className="mt-1 grid grid-cols-4 gap-2 text-[10px]">
           <div className="rounded border border-border bg-muted/30 px-2 py-1">
-            <div className="font-mono uppercase tracking-wider text-muted-foreground">In</div>
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">{model.modalities ? "Text in" : "In"}</div>
             <div className="text-numeric text-foreground">${model.input.toFixed(2)}/1M</div>
           </div>
           <div className="rounded border border-border bg-muted/30 px-2 py-1">
-            <div className="font-mono uppercase tracking-wider text-muted-foreground">Out</div>
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">{model.modalities ? "Text out" : "Out"}</div>
             <div className="text-numeric text-foreground">${model.output.toFixed(2)}/1M</div>
           </div>
           <div className="rounded border border-border bg-muted/30 px-2 py-1">
@@ -108,6 +108,24 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
             </div>
           </div>
         </div>
+        {model.modalities && (
+          <div className="mt-1 grid grid-cols-3 gap-2 text-[10px]">
+            <div className="rounded border border-[color:var(--rose)]/30 bg-[color:var(--rose)]/10 px-2 py-1">
+              <div className="font-mono uppercase tracking-wider text-muted-foreground">Audio in</div>
+              <div className="text-numeric text-foreground">${model.modalities.audioInput.toFixed(2)}/1M</div>
+            </div>
+            <div className="rounded border border-[color:var(--amber)]/30 bg-[color:var(--amber)]/10 px-2 py-1">
+              <div className="font-mono uppercase tracking-wider text-muted-foreground">Audio out</div>
+              <div className="text-numeric text-foreground">${model.modalities.audioOutput.toFixed(2)}/1M</div>
+            </div>
+            <div className="rounded border border-[color:var(--emerald)]/30 bg-[color:var(--emerald)]/10 px-2 py-1">
+              <div className="font-mono uppercase tracking-wider text-muted-foreground">Audio cache</div>
+              <div className="text-numeric text-foreground">
+                {model.modalities.cachedAudioInput !== undefined ? `$${model.modalities.cachedAudioInput.toFixed(2)}/1M` : "—"}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3">
@@ -181,9 +199,21 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
           Token flow · per task
         </div>
         <div className="space-y-1.5 text-xs">
-          <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.freshInputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
+          {cost.isMultiModal ? (
+            <>
+              <div className="flex justify-between"><span className="text-muted-foreground">Audio in (voice)</span><span className="text-numeric text-[color:var(--rose)]">{fmtTokens(cost.audioInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Text in (prompt + RAG + tools)</span><span className="text-numeric">{fmtTokens(cost.textInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Audio out (speech)</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.audioOutputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Text out (tool-call JSON)</span><span className="text-numeric text-[color:var(--violet,#a78bfa)]">{fmtTokens(cost.textOutputTokens)}</span></div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.freshInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
+            </>
+          )}
           {cost.modelType === "native_reasoning" && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">Thinking</span>

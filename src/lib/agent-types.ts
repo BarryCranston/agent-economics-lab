@@ -23,19 +23,32 @@ export interface ReasoningEffortBudgets {
   high: number;
 }
 
+export interface ModalityPricing {
+  /** USD per 1M audio input tokens (e.g. user voice). */
+  audioInput: number;
+  /** USD per 1M audio output tokens (e.g. assistant speech). */
+  audioOutput: number;
+  /** USD per 1M cached audio input tokens. */
+  cachedAudioInput?: number;
+}
+
 export interface ModelPricing {
   id: ModelId;
   label: string;
   provider: "OpenAI" | "Anthropic" | "Google";
   modelType: ModelType;
-  /** USD per 1M tokens */
+  /** USD per 1M tokens — for multi-modal models this is the TEXT input rate. */
   input: number;
+  /** USD per 1M tokens — for multi-modal models this is the TEXT output rate. */
   output: number;
+  /** USD per 1M cached input tokens (text rate for multi-modal). */
   cachedInput?: number;
   /** Native reasoning only — USD per 1M thinking tokens */
   thinkingTokenPrice?: number;
   /** Native reasoning only — token budgets per effort level */
   reasoningEffortBudgets?: ReasoningEffortBudgets;
+  /** Multi-modal models (e.g. realtime voice): per-modality rates layered on top of text. */
+  modalities?: ModalityPricing;
 }
 
 // Pricing reference: April 2026 published rates (USD per 1M tokens)
@@ -45,7 +58,13 @@ export const MODELS: ModelPricing[] = [
   { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    modelType: "orchestrated", input: 5.00,  output: 30.00,  cachedInput: 0.50 },
   { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    modelType: "orchestrated", input: 1.50,  output: 8.00,   cachedInput: 0.15 },
   { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    modelType: "orchestrated", input: 0.10,  output: 0.40,   cachedInput: 0.025 },
-  { id: "gpt-realtime-1.5",label: "GPT Realtime 1.5 (audio)", provider: "OpenAI", modelType: "orchestrated", input: 32.00, output: 64.00, cachedInput: 0.40 },
+  {
+    id: "gpt-realtime-1.5", label: "GPT Realtime 1.5 (audio)", provider: "OpenAI", modelType: "orchestrated",
+    // Text rates (system prompt, RAG, memory, tools, tool-call JSON output)
+    input: 4.00, output: 16.00, cachedInput: 0.40,
+    // Audio rates (user voice in, assistant voice out)
+    modalities: { audioInput: 32.00, audioOutput: 64.00, cachedAudioInput: 0.40 },
+  },
   { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", modelType: "orchestrated", input: 15.00, output: 75.00,  cachedInput: 1.50 },
   { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", modelType: "orchestrated", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
   { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", modelType: "orchestrated", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
@@ -201,6 +220,17 @@ export interface CostBreakdown {
   effectiveCacheRate: number;
   monthlyPerTask?: number[];
 
+  // Multi-modal split (zero for text-only models)
+  audioInputTokens: number;
+  audioOutputTokens: number;
+  textInputTokens: number;
+  textOutputTokens: number;
+  audioInputCost: number;
+  audioOutputCost: number;
+  textInputCost: number;
+  textOutputCost: number;
+  isMultiModal: boolean;
+
   components: { label: string; cost: number; color: string }[];
 }
 
@@ -258,6 +288,15 @@ interface PerTaskBreakdown {
   inputPerCall: number;
   totalCalls: number;
   toolInclusionFactor: number;
+  // Multi-modal split (zero for text-only models)
+  audioInputTokens: number;
+  audioOutputTokens: number;
+  textInputTokens: number;
+  textOutputTokens: number;
+  audioInputCost: number;
+  audioOutputCost: number;
+  textInputCost: number;
+  textOutputCost: number;
 }
 
 // ─── Path A: orchestrated ───────────────────────────────────────────────────
@@ -317,9 +356,50 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const freshInputTokens = Math.max(0, llmInputTokens - intraCachedTokens - crossTaskCachedTokens);
   const cachedTotal = intraCachedTokens + crossTaskCachedTokens;
 
-  const llmInputCost = (freshInputTokens / 1_000_000) * model.input;
-  const cachedInputCost = (cachedTotal / 1_000_000) * cachedPrice;
-  const llmOutputCost = (llmOutputTokens / 1_000_000) * model.output;
+  // ─── Modality split (audio vs text) ──────────────────────────────────────
+  // For multi-modal models (e.g. realtime voice), the user voice input and the
+  // assistant speech output are billed at audio rates; everything else (system
+  // prompt, RAG, memory, tool schemas, tool responses, accumulated reasoning
+  // trace, tool-call request JSON) stays on text rates.
+  const mod = model.modalities;
+
+  // Audio input = user voice, present on every call (it's part of baseContext).
+  const audioInputTokensRaw = mod ? cfg.userInputTokens * totalCalls : 0;
+  // Audio output = assistant speech, one per call. Tool-call JSON is text.
+  const audioOutputTokens = mod ? cfg.outputTokens * totalCalls : 0;
+
+  // Apportion caching to text vs audio in proportion to their share of input.
+  const audioShare = mod && llmInputTokens > 0 ? audioInputTokensRaw / llmInputTokens : 0;
+  const audioCachedTokens = cachedTotal * audioShare;
+  const textCachedTokens  = cachedTotal - audioCachedTokens;
+  const audioFreshInputTokens = Math.max(0, audioInputTokensRaw - audioCachedTokens);
+  const textFreshInputTokens  = Math.max(0, freshInputTokens - audioFreshInputTokens);
+
+  let audioInputCost = 0, audioOutputCost = 0, textInputCost = 0, textOutputCost = 0;
+  let llmInputCost: number, cachedInputCost: number, llmOutputCost: number;
+
+  if (mod) {
+    const audioCachedPrice = mod.cachedAudioInput ?? mod.audioInput;
+    audioInputCost  = (audioFreshInputTokens / 1_000_000) * mod.audioInput
+                    + (audioCachedTokens     / 1_000_000) * audioCachedPrice;
+    audioOutputCost = (audioOutputTokens     / 1_000_000) * mod.audioOutput;
+    textInputCost   = (textFreshInputTokens  / 1_000_000) * model.input
+                    + (textCachedTokens      / 1_000_000) * cachedPrice;
+    textOutputCost  = ((llmOutputTokens - audioOutputTokens) / 1_000_000) * model.output;
+    // Headline buckets stay coherent with the rest of the dashboard:
+    llmInputCost     = (audioFreshInputTokens / 1_000_000) * mod.audioInput
+                     + (textFreshInputTokens  / 1_000_000) * model.input;
+    cachedInputCost  = (audioCachedTokens / 1_000_000) * audioCachedPrice
+                     + (textCachedTokens  / 1_000_000) * cachedPrice;
+    llmOutputCost    = audioOutputCost + textOutputCost;
+  } else {
+    llmInputCost    = (freshInputTokens / 1_000_000) * model.input;
+    cachedInputCost = (cachedTotal      / 1_000_000) * cachedPrice;
+    llmOutputCost   = (llmOutputTokens  / 1_000_000) * model.output;
+    textInputCost   = llmInputCost + cachedInputCost;
+    textOutputCost  = llmOutputCost;
+  }
+
   const perTask = llmInputCost + cachedInputCost + llmOutputCost;
 
   return {
@@ -328,6 +408,11 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
     intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
     thinkingTokens: 0,
     inputPerCall, totalCalls, toolInclusionFactor,
+    audioInputTokens: audioInputTokensRaw,
+    audioOutputTokens,
+    textInputTokens: llmInputTokens - audioInputTokensRaw,
+    textOutputTokens: llmOutputTokens - audioOutputTokens,
+    audioInputCost, audioOutputCost, textInputCost, textOutputCost,
   };
 }
 
@@ -376,6 +461,12 @@ function computePerTaskNativeReasoning(cfg: AgentConfig, model: ModelPricing, ef
     intraCachedTokens, crossTaskCachedTokens, freshInputTokens,
     thinkingTokens,
     inputPerCall, totalCalls, toolInclusionFactor,
+    // Native reasoning models in this template are text-only.
+    audioInputTokens: 0, audioOutputTokens: 0,
+    textInputTokens: llmInputTokens, textOutputTokens: llmOutputTokens,
+    audioInputCost: 0, audioOutputCost: 0,
+    textInputCost: llmInputCost + cachedInputCost,
+    textOutputCost: llmOutputCost,
   };
 }
 
@@ -419,11 +510,20 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
   const perDay = headline.perTask * cfg.tasksPerDay;
   const perMonth = perDay * cfg.daysPerMonth;
 
-  const components: { label: string; cost: number; color: string }[] = [
-    { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
-    { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
-    { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
-  ];
+  const isMultiModal = !!model.modalities;
+  const components: { label: string; cost: number; color: string }[] = isMultiModal
+    ? [
+        { label: "Audio in",       cost: headline.audioInputCost,  color: "var(--rose)" },
+        { label: "Audio out",      cost: headline.audioOutputCost, color: "var(--amber)" },
+        { label: "Text in",        cost: headline.textInputCost - headline.cachedInputCost, color: "var(--cyan)" },
+        { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
+        { label: "Text out",       cost: headline.textOutputCost,  color: "var(--violet, #a78bfa)" },
+      ]
+    : [
+        { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
+        { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
+        { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
+      ];
   if (model.modelType === "native_reasoning") {
     components.push({ label: "Thinking", cost: headline.thinkingCost, color: "var(--violet, #a78bfa)" });
   }
@@ -456,6 +556,15 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
     toolInclusionFactor: headline.toolInclusionFactor,
     effectiveCacheRate: baseRate,
     monthlyPerTask,
+    audioInputTokens: headline.audioInputTokens,
+    audioOutputTokens: headline.audioOutputTokens,
+    textInputTokens: headline.textInputTokens,
+    textOutputTokens: headline.textOutputTokens,
+    audioInputCost: headline.audioInputCost,
+    audioOutputCost: headline.audioOutputCost,
+    textInputCost: headline.textInputCost,
+    textOutputCost: headline.textOutputCost,
+    isMultiModal,
     components,
   };
 }
