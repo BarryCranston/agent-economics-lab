@@ -44,9 +44,10 @@ function ModChip({ icon: Icon, label, value, accent }: { icon: LucideIcon; label
   );
 }
 
-export function CostDashboard({ cfg, cost, onChange }: Props) {
+export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
   const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
   const model = MODELS.find(m => m.id === cfg.model)!;
+  const eur = (usd: number) => fxUsdToEur ? `≈ €${(usd * fxUsdToEur).toFixed(usd * fxUsdToEur < 1 ? 4 : 2)}` : null;
 
   return (
     <div className="space-y-5">
