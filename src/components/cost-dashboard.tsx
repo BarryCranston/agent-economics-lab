@@ -101,8 +101,8 @@ export function CostDashboard({ cfg, cost, onChange, fxUsdToEur }: Props) {
         </div>
         <Stat
           label="Per year"
-          value={fmtUSD(cost.perMonth * 12)}
-          sub={eur(cost.perMonth * 12) ?? "extrapolated from monthly"}
+          value={fmtUSD(cost.perYear)}
+          sub={eur(cost.perYear) ?? (cost.monthlyPerTask ? "volume cache curve applied" : "extrapolated daily × 365")}
         />
       </div>
 
