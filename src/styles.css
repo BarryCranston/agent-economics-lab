@@ -83,6 +83,8 @@
   --amber: oklch(0.82 0.16 75);
   --magenta: oklch(0.7 0.22 340);
   --emerald: oklch(0.75 0.16 160);
+  --violet: oklch(0.72 0.18 290);
+  --rose:   oklch(0.72 0.2 15);
 }
 
 .dark {
