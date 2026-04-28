@@ -1,4 +1,5 @@
-import { type AgentConfig, type CostBreakdown, fmtUSD, fmtTokens } from "@/lib/agent-types";
+import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens } from "@/lib/agent-types";
+import { Cpu, Repeat, Zap, Activity, type LucideIcon } from "lucide-react";
 
 interface Props {
   cfg: AgentConfig;
