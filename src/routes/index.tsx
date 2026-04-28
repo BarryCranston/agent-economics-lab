@@ -102,7 +102,7 @@ function Index() {
 
         {/* Right dashboard */}
         <aside className="min-h-0 overflow-y-auto bg-card/40 p-5">
-          <CostDashboard cfg={cfg} cost={cost} />
+          <CostDashboard cfg={cfg} cost={cost} onChange={patch} />
         </aside>
       </div>
     </div>

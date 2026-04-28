@@ -123,7 +123,7 @@ export function CostDashboard({ cfg, cost }: Props) {
           <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.llmInputTokens - cost.cachedInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Embeddings</span><span className="text-numeric text-[color:var(--magenta)]">{fmtTokens(cost.embeddingTokens)}</span></div>
+          
         </div>
       </div>
     </div>
