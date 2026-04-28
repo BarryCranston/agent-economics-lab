@@ -510,11 +510,20 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
   const perDay = headline.perTask * cfg.tasksPerDay;
   const perMonth = perDay * cfg.daysPerMonth;
 
-  const components: { label: string; cost: number; color: string }[] = [
-    { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
-    { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
-    { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
-  ];
+  const isMultiModal = !!model.modalities;
+  const components: { label: string; cost: number; color: string }[] = isMultiModal
+    ? [
+        { label: "Audio in",       cost: headline.audioInputCost,  color: "var(--rose)" },
+        { label: "Audio out",      cost: headline.audioOutputCost, color: "var(--amber)" },
+        { label: "Text in",        cost: headline.textInputCost - headline.cachedInputCost, color: "var(--cyan)" },
+        { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
+        { label: "Text out",       cost: headline.textOutputCost,  color: "var(--violet, #a78bfa)" },
+      ]
+    : [
+        { label: "Input (fresh)",  cost: headline.llmInputCost,    color: "var(--cyan)" },
+        { label: "Input (cached)", cost: headline.cachedInputCost, color: "var(--emerald)" },
+        { label: "Output",         cost: headline.llmOutputCost,   color: "var(--amber)" },
+      ];
   if (model.modelType === "native_reasoning") {
     components.push({ label: "Thinking", cost: headline.thinkingCost, color: "var(--violet, #a78bfa)" });
   }
@@ -547,6 +556,15 @@ export function computeCostBreakdown(cfg: AgentConfig): CostBreakdown {
     toolInclusionFactor: headline.toolInclusionFactor,
     effectiveCacheRate: baseRate,
     monthlyPerTask,
+    audioInputTokens: headline.audioInputTokens,
+    audioOutputTokens: headline.audioOutputTokens,
+    textInputTokens: headline.textInputTokens,
+    textOutputTokens: headline.textOutputTokens,
+    audioInputCost: headline.audioInputCost,
+    audioOutputCost: headline.audioOutputCost,
+    textInputCost: headline.textInputCost,
+    textOutputCost: headline.textOutputCost,
+    isMultiModal,
     components,
   };
 }
