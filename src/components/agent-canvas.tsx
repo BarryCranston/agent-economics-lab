@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import {
   Brain, Cpu, Wrench, Database, BookOpen, Repeat, Zap, Activity,
+  FileCode, MessageSquare, Send,
   type LucideIcon,
 } from "lucide-react";
 import { type AgentConfig, type CostBreakdown, MODELS, fmtTokens } from "@/lib/agent-types";
 import { cn } from "@/lib/utils";
 
 export type NodeKey =
-  | "model" | "context" | "tools" | "rag" | "memory"
+  | "model" | "systemPrompt" | "context" | "output" | "tools" | "rag" | "memory"
   | "reflection" | "cache" | "volume";
 
 interface NodeDef {
@@ -29,9 +30,19 @@ const NODES: NodeDef[] = [
     },
   },
   {
-    key: "context", label: "Context", icon: BookOpen, accent: "var(--cyan)",
-    summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens + cfg.userInputTokens)} in / ${fmtTokens(cfg.outputTokens)} out`,
-    hint: () => "System + user input · output budget",
+    key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)",
+    summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens)} tokens`,
+    hint: () => "Instructions & persona",
+  },
+  {
+    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)",
+    summary: (cfg) => `${fmtTokens(cfg.userInputTokens)} tokens`,
+    hint: () => "User input per task",
+  },
+  {
+    key: "output", label: "Output", icon: Send, accent: "var(--amber)",
+    summary: (cfg) => `${fmtTokens(cfg.outputTokens)} tokens`,
+    hint: () => "Generated response budget",
   },
   {
     key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)",
