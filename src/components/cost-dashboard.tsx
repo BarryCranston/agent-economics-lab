@@ -21,8 +21,25 @@ function Stat({ label, value, sub, accent }: { label: string; value: string; sub
   );
 }
 
+function ModChip({ icon: Icon, label, value, accent }: { icon: LucideIcon; label: string; value: string; accent: string }) {
+  return (
+    <div
+      className="flex items-center gap-2 rounded-md border px-2.5 py-1.5"
+      style={{
+        borderColor: `color-mix(in oklab, ${accent} 35%, transparent)`,
+        backgroundColor: `color-mix(in oklab, ${accent} 10%, transparent)`,
+      }}
+    >
+      <Icon className="h-3 w-3" style={{ color: accent }} />
+      <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-numeric text-[11px] text-foreground ml-auto">{value}</span>
+    </div>
+  );
+}
+
 export function CostDashboard({ cfg, cost }: Props) {
   const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
+  const model = MODELS.find(m => m.id === cfg.model)!;
 
   return (
     <div className="space-y-5">
