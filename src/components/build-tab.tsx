@@ -72,56 +72,8 @@ export function BuildTab({ uc }: { uc: UseCase }) {
         ))}
       </div>
 
-      <div className="mt-8">
-        <div className="flex items-center gap-1.5">
-          <Label className="text-sm font-medium">Reuse from platform assets</Label>
-          <span title="Toggle the platform assets your team already operates. Their reuse value is subtracted from the gross build cost.">
-            <HelpCircle className="h-3 w-3 text-muted-foreground" />
-          </span>
-        </div>
-        <div className="mt-3 space-y-2">
-          {uc.build.reuseAssets.map(a => (
-            <label
-              key={a.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${a.enabled ? "border-emerald-400/40 bg-emerald-400/5" : "border-border bg-card/40 hover:bg-muted/30"}`}
-            >
-              <Checkbox
-                checked={a.enabled}
-                onCheckedChange={v => toggleAsset(a.id, v === true)}
-                className="mt-0.5"
-              />
-              <div className="flex-1 space-y-1">
-                <Input
-                  value={a.name}
-                  onChange={e => updateAsset(a.id, { name: e.target.value })}
-                  className="h-7 border-0 bg-transparent px-0 text-sm font-medium shadow-none focus-visible:ring-1"
-                />
-                <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
-                  <span>Built</span>
-                  <Input
-                    type="number" value={a.builtCost}
-                    onChange={e => updateAsset(a.id, { builtCost: Number(e.target.value) || 0 })}
-                    onClick={e => e.stopPropagation()}
-                    className="h-6 w-24 text-numeric"
-                  />
-                  <span>· reuse value</span>
-                  <Input
-                    type="number" value={a.reuseValuePerAgent}
-                    onChange={e => updateAsset(a.id, { reuseValuePerAgent: Number(e.target.value) || 0 })}
-                    onClick={e => e.stopPropagation()}
-                    className="h-6 w-24 text-numeric"
-                  />
-                  <span>/agent</span>
-                </div>
-              </div>
-            </label>
-          ))}
-        </div>
-      </div>
-
       <div className="mt-8 space-y-2 border-t border-border pt-4">
         <Row label="Gross build cost" value={fmtEUR(r.gross)} />
-        <Row label="– Platform reuse savings" value={`-${fmtEUR(r.reuseSavings)}`} accent="var(--emerald)" />
         <Row label="Net build cost" value={fmtEUR(r.net)} bold />
       </div>
     </div>
