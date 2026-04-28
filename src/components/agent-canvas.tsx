@@ -74,31 +74,32 @@ interface Props {
 }
 
 export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
-  // Layout: 8 nodes in a circle around the agent
+  // Split nodes: payloads orbit the agent, modifiers stack on the left.
+  const payloadNodes = NODES.filter(n => n.flow !== "modifier");
+  const modifierNodes = NODES.filter(n => n.flow === "modifier");
+
   const positions = useMemo(() => {
-    return NODES.map((_, i) => {
-      const angle = (i / NODES.length) * Math.PI * 2 - Math.PI / 2;
-      // Percentages relative to canvas
-      const r = 38; // radius %
+    return payloadNodes.map((_, i) => {
+      const angle = (i / payloadNodes.length) * Math.PI * 2 - Math.PI / 2;
+      const r = 36; // radius %
       return {
-        left: `${50 + r * Math.cos(angle)}%`,
-        top: `${50 + r * Math.sin(angle) * 0.78}%`, // squish vertically
+        left: `${52 + r * Math.cos(angle)}%`,
+        top: `${50 + r * Math.sin(angle) * 0.78}%`,
         angle,
       };
     });
-  }, []);
+  }, [payloadNodes.length]);
 
   return (
     <div className="relative h-full w-full overflow-hidden grid-bg">
       {/* Connector lines — one color per payload node */}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
         {positions.map((p, i) => {
-          const node = NODES[i];
-          if (node.flow === "modifier") return null;
+          const node = payloadNodes[i];
           return (
             <line
-              key={i}
-              x1="50%" y1="50%"
+              key={node.key}
+              x1="52%" y1="50%"
               x2={p.left} y2={p.top}
               stroke={node.accent}
               strokeWidth={active === node.key ? 1.8 : 1.2}
@@ -111,7 +112,7 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
       </svg>
 
       {/* Pulsing rings under agent */}
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <div className="pointer-events-none absolute left-[52%] top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div className="absolute -inset-24 rounded-full border border-primary/20 animate-pulse-ring" />
         <div className="absolute -inset-40 rounded-full border border-primary/10 animate-pulse-ring [animation-delay:600ms]" />
         <div className="absolute -inset-60 rounded-full border border-primary/5 animate-pulse-ring [animation-delay:1200ms]" />
@@ -120,7 +121,7 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
       {/* Agent core */}
       <button
         onClick={() => onSelect("context")}
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 group"
+        className="absolute left-[52%] top-1/2 -translate-x-1/2 -translate-y-1/2 group"
       >
         <div className="agent-glow flex h-40 w-40 flex-col items-center justify-center rounded-full bg-card text-center transition-transform group-hover:scale-105">
           <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">Agent</div>
@@ -133,8 +134,54 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
         </div>
       </button>
 
-      {/* Capability nodes */}
-      {NODES.map((node, i) => {
+      {/* Modifier rail — non-payload controls stacked on the left */}
+      <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3">
+        <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground pl-1">
+          Modifiers
+        </div>
+        {modifierNodes.map((node) => {
+          const Icon = node.icon;
+          const isActive = active === node.key;
+          const dim = active && !isActive;
+          return (
+            <button
+              key={node.key}
+              onClick={() => onSelect(node.key)}
+              className={cn(
+                "transition-all duration-300 text-left",
+                dim && "opacity-50",
+              )}
+            >
+              <div
+                className={cn(
+                  "node-shadow flex w-40 items-center gap-2.5 rounded-lg border bg-card/80 px-2.5 py-2 backdrop-blur",
+                  "transition-all hover:-translate-y-0.5 hover:border-primary/60",
+                  isActive && "border-primary ring-2 ring-primary/40",
+                  !isActive && "border-[color:var(--node-border)]",
+                )}
+              >
+                <div
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
+                  style={{ backgroundColor: `color-mix(in oklab, ${node.accent} 18%, transparent)`, color: node.accent }}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                    {node.label}
+                  </div>
+                  <div className="text-numeric text-xs font-semibold text-foreground truncate">
+                    {node.summary(cfg, cost)}
+                  </div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Payload nodes orbiting the agent */}
+      {payloadNodes.map((node, i) => {
         const Icon = node.icon;
         const isActive = active === node.key;
         const dim = active && !isActive;
