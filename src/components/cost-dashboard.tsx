@@ -9,6 +9,8 @@ interface Props {
   cfg: AgentConfig;
   cost: CostBreakdown;
   onChange: (patch: Partial<AgentConfig>) => void;
+  /** Optional FX rate (USD → EUR). When set, displays EUR equivalents next to USD totals. */
+  fxUsdToEur?: number;
 }
 
 function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
