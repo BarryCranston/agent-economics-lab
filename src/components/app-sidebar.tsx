@@ -106,14 +106,6 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={path === "/studio"}>
-                  <Link to="/studio" className="flex items-center gap-2">
-                    <FlaskConical className="h-4 w-4" />
-                    {!collapsed && <span>Token Studio</span>}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
