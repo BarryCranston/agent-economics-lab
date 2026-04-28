@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { useBusinessCase } from "@/state/business-case-context";
 import { computeUseCase, fmtEUR, fmtEURCompact, fmtPct, type UseCase } from "@/lib/business-case";
+import { computeCostBreakdown } from "@/lib/agent-types";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip,
   CartesianGrid, BarChart, Bar, Legend,
