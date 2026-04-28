@@ -30,7 +30,7 @@ const NODES: NodeDef[] = [
     hint: () => "Instructions & persona",
   },
   {
-    key: "context", label: "Context", icon: MessageSquare, accent: "var(--cyan)", flow: "input",
+    key: "context", label: "Context", icon: MessageSquare, accent: "var(--violet)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.userInputTokens)} tokens`,
     hint: () => "User input per task",
   },
@@ -40,7 +40,7 @@ const NODES: NodeDef[] = [
     hint: () => "Generated response budget",
   },
   {
-    key: "tools", label: "Tools", icon: Wrench, accent: "var(--amber)", flow: "input",
+    key: "tools", label: "Tools", icon: Wrench, accent: "var(--rose)", flow: "input",
     summary: (cfg) => `${cfg.toolCallsPerTask}× · ${fmtTokens(cfg.avgToolResponseTokens)} avg`,
     hint: () => "Function calls per task",
   },
@@ -90,32 +90,21 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
 
   return (
     <div className="relative h-full w-full overflow-hidden grid-bg">
-      {/* Connector lines — only for input/output payload nodes */}
+      {/* Connector lines — one color per payload node */}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-        <defs>
-          <linearGradient id="line-grad-input" x1="0" x2="1">
-            <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.75" />
-            <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.15" />
-          </linearGradient>
-          <linearGradient id="line-grad-output" x1="1" x2="0">
-            <stop offset="0%" stopColor="var(--amber)" stopOpacity="0.75" />
-            <stop offset="100%" stopColor="var(--amber)" stopOpacity="0.15" />
-          </linearGradient>
-        </defs>
         {positions.map((p, i) => {
           const node = NODES[i];
           if (node.flow === "modifier") return null;
-          const grad = node.flow === "output" ? "url(#line-grad-output)" : "url(#line-grad-input)";
           return (
             <line
               key={i}
               x1="50%" y1="50%"
               x2={p.left} y2={p.top}
-              stroke={grad}
-              strokeWidth={active === node.key ? 1.6 : 1}
+              stroke={node.accent}
+              strokeWidth={active === node.key ? 1.8 : 1.2}
               strokeDasharray="3 6"
               className={active === node.key ? "animate-dash" : ""}
-              opacity={active && active !== node.key ? 0.25 : 0.9}
+              opacity={active && active !== node.key ? 0.25 : 0.85}
             />
           );
         })}
