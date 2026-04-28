@@ -42,7 +42,7 @@ function ModChip({ icon: Icon, label, value, accent }: { icon: LucideIcon; label
   );
 }
 
-export function CostDashboard({ cfg, cost }: Props) {
+export function CostDashboard({ cfg, cost, onChange }: Props) {
   const total = cost.components.reduce((s, c) => s + c.cost, 0) || 1;
   const model = MODELS.find(m => m.id === cfg.model)!;
 
@@ -51,6 +51,38 @@ export function CostDashboard({ cfg, cost }: Props) {
       <div>
         <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent">Economics</div>
         <h3 className="text-lg font-semibold mt-0.5">Cost Projection</h3>
+      </div>
+
+      {/* Model selector — pricing source for the projection */}
+      <div className="space-y-2 rounded-lg border border-border bg-card/60 p-4">
+        <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Model</Label>
+        <Select value={cfg.model} onValueChange={(v) => onChange({ model: v as AgentConfig["model"] })}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {MODELS.map(m => (
+              <SelectItem key={m.id} value={m.id}>
+                <span className="font-mono text-xs text-muted-foreground mr-2">{m.provider}</span>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="mt-1 grid grid-cols-3 gap-2 text-[10px]">
+          <div className="rounded border border-border bg-muted/30 px-2 py-1">
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">In</div>
+            <div className="text-numeric text-foreground">${model.input.toFixed(2)}/1M</div>
+          </div>
+          <div className="rounded border border-border bg-muted/30 px-2 py-1">
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">Out</div>
+            <div className="text-numeric text-foreground">${model.output.toFixed(2)}/1M</div>
+          </div>
+          <div className="rounded border border-border bg-muted/30 px-2 py-1">
+            <div className="font-mono uppercase tracking-wider text-muted-foreground">Cache</div>
+            <div className="text-numeric text-foreground">
+              {model.cachedInput !== undefined ? `$${model.cachedInput.toFixed(2)}/1M` : "—"}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3">
