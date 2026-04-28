@@ -58,7 +58,13 @@ export const MODELS: ModelPricing[] = [
   { id: "gpt-5.5",         label: "GPT-5.5",           provider: "OpenAI",    modelType: "orchestrated", input: 5.00,  output: 30.00,  cachedInput: 0.50 },
   { id: "gpt-5.4",         label: "GPT-5.4",           provider: "OpenAI",    modelType: "orchestrated", input: 1.50,  output: 8.00,   cachedInput: 0.15 },
   { id: "gpt-4.1-nano",    label: "GPT-4.1 nano",      provider: "OpenAI",    modelType: "orchestrated", input: 0.10,  output: 0.40,   cachedInput: 0.025 },
-  { id: "gpt-realtime-1.5",label: "GPT Realtime 1.5 (audio)", provider: "OpenAI", modelType: "orchestrated", input: 32.00, output: 64.00, cachedInput: 0.40 },
+  {
+    id: "gpt-realtime-1.5", label: "GPT Realtime 1.5 (audio)", provider: "OpenAI", modelType: "orchestrated",
+    // Text rates (system prompt, RAG, memory, tools, tool-call JSON output)
+    input: 4.00, output: 16.00, cachedInput: 0.40,
+    // Audio rates (user voice in, assistant voice out)
+    modalities: { audioInput: 32.00, audioOutput: 64.00, cachedAudioInput: 0.40 },
+  },
   { id: "claude-opus-4-6", label: "Claude Opus 4.6",   provider: "Anthropic", modelType: "orchestrated", input: 15.00, output: 75.00,  cachedInput: 1.50 },
   { id: "claude-sonnet-4-6",label:"Claude Sonnet 4.6", provider: "Anthropic", modelType: "orchestrated", input: 3.00,  output: 15.00,  cachedInput: 0.30 },
   { id: "claude-haiku-4-5",label: "Claude Haiku 4.5",  provider: "Anthropic", modelType: "orchestrated", input: 1.00,  output: 5.00,   cachedInput: 0.10 },
