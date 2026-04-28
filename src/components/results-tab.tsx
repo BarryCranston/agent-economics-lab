@@ -91,6 +91,22 @@ export function ResultsTab({ uc, fx }: { uc: UseCase; fx: number }) {
         </div>
       </div>
 
+      {/* Volume caching toggle */}
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card/60 p-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex-1">
+          <Label className="text-sm font-medium">Volume caching curve</Label>
+          <p className="text-xs text-muted-foreground">
+            Model how cross-task prompt cache hit rate ramps with daily volume. Improves the per-year aggregate for high-volume agents.
+          </p>
+        </div>
+        <Switch
+          checked={volumeCurveOn}
+          onCheckedChange={(v) => {
+            uc.agents.forEach(a => updateAgent(uc.id, a.id, { volumeCachingEnabled: v }));
+          }}
+        />
+      </div>
+
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Kpi label="Annual baseline" value={fmtEURCompact(r.baseline.annualCost)} accent="var(--cyan)" sub="without AI" />
