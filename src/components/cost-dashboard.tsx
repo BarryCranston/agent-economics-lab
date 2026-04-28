@@ -1,9 +1,14 @@
 import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens } from "@/lib/agent-types";
-import { Cpu, Repeat, Zap, Activity, type LucideIcon } from "lucide-react";
+import { Repeat, Zap, type LucideIcon } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 
 interface Props {
   cfg: AgentConfig;
   cost: CostBreakdown;
+  onChange: (patch: Partial<AgentConfig>) => void;
 }
 
 function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
