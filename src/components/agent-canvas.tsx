@@ -134,8 +134,14 @@ export function AgentCanvas({ cfg, cost, active, onSelect }: Props) {
         </div>
       </button>
 
-      {/* Modifier rail — non-payload controls stacked on the left */}
-      <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3">
+      {/* Modifier rail — non-payload controls stacked on the left.
+          Hidden while the editor widget is open to avoid overlap. */}
+      <div
+        className={cn(
+          "absolute left-4 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3 transition-opacity duration-200",
+          active && "pointer-events-none opacity-0",
+        )}
+      >
         <div className="font-mono text-[9px] uppercase tracking-[0.25em] text-muted-foreground pl-1">
           Modifiers
         </div>
