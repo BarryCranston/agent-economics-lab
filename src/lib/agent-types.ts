@@ -23,19 +23,32 @@ export interface ReasoningEffortBudgets {
   high: number;
 }
 
+export interface ModalityPricing {
+  /** USD per 1M audio input tokens (e.g. user voice). */
+  audioInput: number;
+  /** USD per 1M audio output tokens (e.g. assistant speech). */
+  audioOutput: number;
+  /** USD per 1M cached audio input tokens. */
+  cachedAudioInput?: number;
+}
+
 export interface ModelPricing {
   id: ModelId;
   label: string;
   provider: "OpenAI" | "Anthropic" | "Google";
   modelType: ModelType;
-  /** USD per 1M tokens */
+  /** USD per 1M tokens — for multi-modal models this is the TEXT input rate. */
   input: number;
+  /** USD per 1M tokens — for multi-modal models this is the TEXT output rate. */
   output: number;
+  /** USD per 1M cached input tokens (text rate for multi-modal). */
   cachedInput?: number;
   /** Native reasoning only — USD per 1M thinking tokens */
   thinkingTokenPrice?: number;
   /** Native reasoning only — token budgets per effort level */
   reasoningEffortBudgets?: ReasoningEffortBudgets;
+  /** Multi-modal models (e.g. realtime voice): per-modality rates layered on top of text. */
+  modalities?: ModalityPricing;
 }
 
 // Pricing reference: April 2026 published rates (USD per 1M tokens)
