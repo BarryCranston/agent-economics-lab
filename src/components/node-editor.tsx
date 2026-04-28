@@ -47,9 +47,9 @@ function NumField({
 
 export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
   const titles: Record<NodeKey, string> = {
-    model: "Model", systemPrompt: "System Prompt", context: "Context", output: "Output",
+    systemPrompt: "System Prompt", context: "Context", output: "Output",
     tools: "Tool Calls", rag: "Retrieval (RAG)", memory: "Agent Memory",
-    reflection: "Reasoning & Reflection", cache: "Prompt Cache", volume: "Workload Volume",
+    reflection: "Reasoning & Reflection", cache: "Prompt Cache",
   };
 
   return (
@@ -58,43 +58,6 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
         <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary">Editing</div>
         <h3 className="text-lg font-semibold mt-0.5">{titles[nodeKey]}</h3>
       </div>
-
-      {nodeKey === "model" && (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Agent name</Label>
-            <Input value={cfg.name} onChange={(e) => onChange({ name: e.target.value })} />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Model</Label>
-            <Select value={cfg.model} onValueChange={(v) => onChange({ model: v as AgentConfig["model"] })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {MODELS.map(m => (
-                  <SelectItem key={m.id} value={m.id}>
-                    <span className="font-mono text-xs text-muted-foreground mr-2">{m.provider}</span>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
-            {(() => {
-              const m = MODELS.find(x => x.id === cfg.model)!;
-              return (
-                <>
-                  <div className="flex justify-between"><span>Input</span><span className="text-numeric text-foreground">${m.input.toFixed(3)} / 1M</span></div>
-                  <div className="flex justify-between"><span>Output</span><span className="text-numeric text-foreground">${m.output.toFixed(3)} / 1M</span></div>
-                  {m.cachedInput !== undefined && (
-                    <div className="flex justify-between"><span>Cached input</span><span className="text-numeric text-foreground">${m.cachedInput.toFixed(3)} / 1M</span></div>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      )}
 
       {nodeKey === "systemPrompt" && (
         <div className="space-y-5">
@@ -132,11 +95,9 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
           </div>
           <NumField label="Chunks retrieved" value={cfg.ragChunks} onChange={v => onChange({ ragChunks: v })} min={0} max={30} />
           <NumField label="Tokens per chunk" value={cfg.ragChunkTokens} onChange={v => onChange({ ragChunkTokens: v })} min={0} max={2000} step={50} suffix="tokens" />
-          <NumField label="Embedding tokens" value={cfg.embeddingTokensPerTask} onChange={v => onChange({ embeddingTokensPerTask: v })} min={0} max={5000} step={50} suffix="tokens" />
-          <div className="space-y-2">
-            <Label className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Embedding price ($/1M)</Label>
-            <Input type="number" step="0.01" value={cfg.embeddingPricePerM} onChange={e => onChange({ embeddingPricePerM: Number(e.target.value) || 0 })} className="font-mono" />
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Only the retrieval payload is counted as variable input tokens. Embedding the source corpus is treated as a one-off cost outside this model.
+          </p>
         </div>
       )}
 
@@ -166,13 +127,6 @@ export function NodeEditor({ nodeKey, cfg, onChange }: Props) {
           </div>
           <Slider value={[cfg.cacheHitRate * 100]} onValueChange={([v]) => onChange({ cacheHitRate: v / 100 })} min={0} max={95} step={5} />
           <p className="text-xs text-muted-foreground">Fraction of input tokens served at cached price.</p>
-        </div>
-      )}
-
-      {nodeKey === "volume" && (
-        <div className="space-y-5">
-          <NumField label="Tasks per day" value={cfg.tasksPerDay} onChange={v => onChange({ tasksPerDay: v })} min={0} max={100000} step={50} />
-          <NumField label="Days per month" value={cfg.daysPerMonth} onChange={v => onChange({ daysPerMonth: v })} min={1} max={31} />
         </div>
       )}
     </div>

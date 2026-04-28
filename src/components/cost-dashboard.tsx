@@ -1,9 +1,14 @@
 import { type AgentConfig, type CostBreakdown, MODELS, fmtUSD, fmtTokens } from "@/lib/agent-types";
-import { Cpu, Repeat, Zap, Activity, type LucideIcon } from "lucide-react";
+import { Repeat, Zap, type LucideIcon } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 
 interface Props {
   cfg: AgentConfig;
   cost: CostBreakdown;
+  onChange: (patch: Partial<AgentConfig>) => void;
 }
 
 function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
@@ -72,10 +77,8 @@ export function CostDashboard({ cfg, cost }: Props) {
           Modifiers
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <ModChip icon={Cpu}      label="Model"  value={model.label}                                  accent="var(--cyan)" />
-          <ModChip icon={Zap}      label="Cache"  value={`${Math.round(cfg.cacheHitRate * 100)}%`}     accent="var(--emerald)" />
-          <ModChip icon={Repeat}   label="Loops"  value={`${cfg.reasoningSteps}×${1 + cfg.reflectionLoops}`} accent="var(--amber)" />
-          <ModChip icon={Activity} label="Volume" value={`${cfg.tasksPerDay.toLocaleString()}/d`}      accent="var(--magenta)" />
+          <ModChip icon={Zap}    label="Cache" value={`${Math.round(cfg.cacheHitRate * 100)}%`}            accent="var(--emerald)" />
+          <ModChip icon={Repeat} label="Loops" value={`${cfg.reasoningSteps}×${1 + cfg.reflectionLoops}`} accent="var(--amber)" />
         </div>
       </div>
 
@@ -120,7 +123,7 @@ export function CostDashboard({ cfg, cost }: Props) {
           <div className="flex justify-between"><span className="text-muted-foreground">Input (fresh)</span><span className="text-numeric">{fmtTokens(cost.llmInputTokens - cost.cachedInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Input (cached)</span><span className="text-numeric text-[color:var(--emerald)]">{fmtTokens(cost.cachedInputTokens)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Output</span><span className="text-numeric text-[color:var(--amber)]">{fmtTokens(cost.llmOutputTokens)}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Embeddings</span><span className="text-numeric text-[color:var(--magenta)]">{fmtTokens(cost.embeddingTokens)}</span></div>
+          
         </div>
       </div>
     </div>

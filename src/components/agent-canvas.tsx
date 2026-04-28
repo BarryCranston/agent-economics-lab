@@ -1,15 +1,15 @@
 import { useMemo } from "react";
 import {
-  Brain, Cpu, Wrench, Database, BookOpen, Repeat, Zap, Activity,
+  Brain, Wrench, Database, Repeat, Zap,
   FileCode, MessageSquare, Send,
   type LucideIcon,
 } from "lucide-react";
-import { type AgentConfig, type CostBreakdown, MODELS, fmtTokens } from "@/lib/agent-types";
+import { type AgentConfig, type CostBreakdown, fmtTokens } from "@/lib/agent-types";
 import { cn } from "@/lib/utils";
 
 export type NodeKey =
-  | "model" | "systemPrompt" | "context" | "output" | "tools" | "rag" | "memory"
-  | "reflection" | "cache" | "volume";
+  | "systemPrompt" | "context" | "output" | "tools" | "rag" | "memory"
+  | "reflection" | "cache";
 
 interface NodeDef {
   key: NodeKey;
@@ -24,14 +24,6 @@ interface NodeDef {
 }
 
 const NODES: NodeDef[] = [
-  {
-    key: "model", label: "Model", icon: Cpu, accent: "var(--cyan)", flow: "modifier",
-    summary: (cfg) => MODELS.find(m => m.id === cfg.model)?.label ?? "—",
-    hint: (cfg) => {
-      const m = MODELS.find(x => x.id === cfg.model)!;
-      return `${m.provider} · $${m.input}/$${m.output} per 1M`;
-    },
-  },
   {
     key: "systemPrompt", label: "System Prompt", icon: FileCode, accent: "var(--cyan)", flow: "input",
     summary: (cfg) => `${fmtTokens(cfg.systemPromptTokens)} tokens`,
@@ -55,7 +47,7 @@ const NODES: NodeDef[] = [
   {
     key: "rag", label: "RAG", icon: Database, accent: "var(--magenta)", flow: "input",
     summary: (cfg) => cfg.ragEnabled ? `${cfg.ragChunks} chunks · ${fmtTokens(cfg.ragChunkTokens)}` : "off",
-    hint: () => "Retrieved context + embeddings",
+    hint: () => "Retrieved chunks injected as context",
   },
   {
     key: "memory", label: "Memory", icon: Brain, accent: "var(--emerald)", flow: "input",
@@ -71,11 +63,6 @@ const NODES: NodeDef[] = [
     key: "cache", label: "Cache", icon: Zap, accent: "var(--emerald)", flow: "modifier",
     summary: (cfg) => `${Math.round(cfg.cacheHitRate * 100)}% hit rate`,
     hint: () => "Prompt cache savings",
-  },
-  {
-    key: "volume", label: "Volume", icon: Activity, accent: "var(--cyan)", flow: "modifier",
-    summary: (cfg) => `${cfg.tasksPerDay.toLocaleString()}/day`,
-    hint: (cfg) => `${(cfg.tasksPerDay * cfg.daysPerMonth).toLocaleString()} per month`,
   },
 ];
 
