@@ -199,7 +199,7 @@ export interface CostBreakdown {
 }
 
 // ─── Reflection / call-count model ───────────────────────────────────────────
-function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): number {
+function computeReasoningCalls(steps: number, loops: number, mode: ReflectionMode): number {
   const s = Math.max(1, steps);
   const l = Math.max(0, loops);
   switch (mode) {
@@ -210,11 +210,21 @@ function computeTotalCalls(steps: number, loops: number, mode: ReflectionMode): 
   }
 }
 
-// ─── Tool inclusion factor ──────────────────────────────────────────────────
+// ─── Tool-driven call additions ─────────────────────────────────────────────
+// Sequential tool use: each tool call is its own LLM round-trip (invoke + observe).
+// Parallel tool use: tools are batched into a single additional round-trip.
+function computeToolCalls(toolCalls: number, pattern: ToolUsePattern): number {
+  const t = Math.max(0, toolCalls);
+  if (t === 0) return 0;
+  return pattern === "parallel" ? 1 : t;
+}
+
+// ─── Tool inclusion factor (avg tool-response tokens visible per call) ──────
 function computeToolInclusionFactor(toolCalls: number, pattern: ToolUsePattern): number {
   if (toolCalls <= 0) return 0;
   if (pattern === "parallel") return 0.6;
-  return toolCalls > 1 ? (toolCalls - 1) / (2 * toolCalls) : 0;
+  // Sequential: kth call sees (k-1) prior tool responses → avg (N-1)/2 per call
+  return toolCalls > 1 ? (toolCalls - 1) / 2 : 0;
 }
 
 // ─── Volume warming curve ───────────────────────────────────────────────────
@@ -252,14 +262,18 @@ function computePerTaskOrchestrated(cfg: AgentConfig, model: ModelPricing, effec
   const toolUsePattern: ToolUsePattern = cfg.toolUsePattern ?? "sequential";
   const accumulating = cfg.accumulatingContext ?? true;
 
-  const totalCalls = computeTotalCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
+
+  const reasoningCalls = computeReasoningCalls(cfg.reasoningSteps, cfg.reflectionLoops, reflectionMode);
+  const toolCalls = computeToolCalls(cfg.toolCallsPerTask, toolUsePattern);
+  const totalCalls = reasoningCalls + toolCalls;
 
   const ragTokens = cfg.ragEnabled ? cfg.ragChunks * cfg.ragChunkTokens : 0;
   const memTokens = cfg.memoryEnabled ? cfg.memoryContextTokens : 0;
   const baseContext = cfg.systemPromptTokens + cfg.userInputTokens + ragTokens + memTokens;
 
   const toolInclusionFactor = computeToolInclusionFactor(cfg.toolCallsPerTask, toolUsePattern);
-  const toolContext = cfg.toolCallsPerTask * cfg.avgToolResponseTokens * toolInclusionFactor;
+  // Avg tool-response tokens visible per call (already averaged across calls)
+  const toolContext = cfg.avgToolResponseTokens * toolInclusionFactor;
 
   const avgAccumulated = accumulating && totalCalls > 1
     ? cfg.outputTokens * (totalCalls - 1) / 2
