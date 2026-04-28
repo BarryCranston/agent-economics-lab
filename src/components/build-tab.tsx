@@ -1,8 +1,7 @@
 import { useBusinessCase } from "@/state/business-case-context";
-import { computeBuild, fmtEUR, type UseCase, type BuildCost, type ReuseAsset } from "@/lib/business-case";
+import { computeBuild, fmtEUR, type UseCase, type BuildCost } from "@/lib/business-case";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { HelpCircle } from "lucide-react";
 
 const HINTS: Partial<Record<keyof BuildCost, string>> = {
